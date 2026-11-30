@@ -6,7 +6,7 @@
     "postinstall": "prisma generate",
     "prebuild": "prisma generate",
     "pretypecheck": "prisma generate",
-    "dev": "next dev",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
     "start": "next start",
     "test": "tsx --test src/core/ws/policy.test.ts src/domains/checkin/sync.test.ts src/domains/checkin/qr-payload.test.ts src/core/ops/phase15-validation.test.ts",

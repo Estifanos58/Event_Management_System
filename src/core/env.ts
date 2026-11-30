@@ -2,15 +2,15 @@ import { z } from "zod";
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
-  REDIS_URL: z.string().min(1, "REDIS_URL is required"),
-  BETTER_AUTH_SECRET: z.string().min(1, "BETTER_AUTH_SECRET is required"),
+  DATABASE_URL: z.string().min(1).default("postgresql://localhost:5432/event_empire"),
+  REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
+  BETTER_AUTH_SECRET: z.string().min(1).default("dev-only-better-auth-secret-change-me"),
   CHECKIN_QR_SECRET: z.string().min(1).optional(),
-  BETTER_AUTH_URL: z.string().url("BETTER_AUTH_URL must be a valid URL"),
-  NEXT_PUBLIC_APP_URL: z.string().url("NEXT_PUBLIC_APP_URL must be a valid URL"),
-  CHAPA_SECRET_KEY: z.string().min(1, "CHAPA_SECRET_KEY is required"),
-  CHAPA_WEBHOOK_SECRET: z.string().min(1, "CHAPA_WEBHOOK_SECRET is required"),
-  CHAPA_BASE_URL: z.string().url("CHAPA_BASE_URL must be a valid URL"),
+  BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
+  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+  CHAPA_SECRET_KEY: z.string().min(1).default("mock-chapa-secret-key"),
+  CHAPA_WEBHOOK_SECRET: z.string().min(1).default("mock-chapa-webhook-secret"),
+  CHAPA_BASE_URL: z.string().url().default("https://api.chapa.co/v1"),
   GMAIL_SMTP_USER: z.string().email("GMAIL_SMTP_USER must be a valid email address").optional(),
   GMAIL_SMTP_APP_PASSWORD: z.string().min(1).optional(),
   EMAIL_FROM_NAME: z.string().trim().min(1).default("Dinkinesh - EEMS"),
@@ -70,26 +70,26 @@ const envSchema = z.object({
     .int()
     .positive()
     .default(50),
-  WS_PORT: z.coerce.number().int().positive(),
-  WS_ALLOWED_ORIGIN: z.string().url("WS_ALLOWED_ORIGIN must be a valid URL"),
+  WS_PORT: z.coerce.number().int().positive().default(3001),
+  WS_ALLOWED_ORIGIN: z.string().url().default("http://localhost:3000"),
 });
 
 const parsed = envSchema.safeParse({
   NODE_ENV: process.env.NODE_ENV,
-  DATABASE_URL: process.env.DATABASE_URL,
-  REDIS_URL: process.env.REDIS_URL,
-  BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-  CHECKIN_QR_SECRET: process.env.CHECKIN_QR_SECRET,
-  BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
-  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-  CHAPA_SECRET_KEY: process.env.CHAPA_SECRET_KEY,
-  CHAPA_WEBHOOK_SECRET: process.env.CHAPA_WEBHOOK_SECRET,
-  CHAPA_BASE_URL: process.env.CHAPA_BASE_URL,
-  GMAIL_SMTP_USER: process.env.GMAIL_SMTP_USER,
-  GMAIL_SMTP_APP_PASSWORD: process.env.GMAIL_SMTP_APP_PASSWORD,
-  EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME,
-  EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS,
-  EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
+  DATABASE_URL: process.env.DATABASE_URL || undefined,
+  REDIS_URL: process.env.REDIS_URL || undefined,
+  BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET || undefined,
+  CHECKIN_QR_SECRET: process.env.CHECKIN_QR_SECRET || undefined,
+  BETTER_AUTH_URL: process.env.BETTER_AUTH_URL || undefined,
+  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || undefined,
+  CHAPA_SECRET_KEY: process.env.CHAPA_SECRET_KEY || undefined,
+  CHAPA_WEBHOOK_SECRET: process.env.CHAPA_WEBHOOK_SECRET || undefined,
+  CHAPA_BASE_URL: process.env.CHAPA_BASE_URL || undefined,
+  GMAIL_SMTP_USER: process.env.GMAIL_SMTP_USER || undefined,
+  GMAIL_SMTP_APP_PASSWORD: process.env.GMAIL_SMTP_APP_PASSWORD || undefined,
+  EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || undefined,
+  EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS || undefined,
+  EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO || undefined,
   SECURITY_RATE_LIMIT_WINDOW_SECONDS: process.env.SECURITY_RATE_LIMIT_WINDOW_SECONDS,
   SECURITY_RATE_LIMIT_MAX_REQUESTS: process.env.SECURITY_RATE_LIMIT_MAX_REQUESTS,
   SECURITY_HIGH_RISK_RATE_LIMIT_MAX_REQUESTS:
@@ -120,7 +120,7 @@ const parsed = envSchema.safeParse({
   OPS_ALERT_DEPENDENCY_FAILURE_COUNT_THRESHOLD:
     process.env.OPS_ALERT_DEPENDENCY_FAILURE_COUNT_THRESHOLD,
   WS_PORT: process.env.WS_PORT,
-  WS_ALLOWED_ORIGIN: process.env.WS_ALLOWED_ORIGIN,
+  WS_ALLOWED_ORIGIN: process.env.WS_ALLOWED_ORIGIN || undefined,
 });
 
 if (!parsed.success) {
