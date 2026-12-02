@@ -38,7 +38,7 @@ export function buildAuditEvents(input: {
     index += 1;
   }
 
-  for (const order of input.orders.slice(0, 40)) {
+  for (const order of input.orders.slice(0, 110)) {
     const actor = pickCyclic(input.users, index + 2);
 
     auditEvents.push({
@@ -61,7 +61,7 @@ export function buildAuditEvents(input: {
     index += 1;
   }
 
-  for (const checkIn of input.checkIns.slice(0, 20)) {
+  for (const checkIn of input.checkIns.slice(0, 60)) {
     if (!checkIn.id || !checkIn.scannedAt) {
       continue;
     }

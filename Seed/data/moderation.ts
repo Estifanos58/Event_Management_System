@@ -27,7 +27,7 @@ export function buildModeration(input: {
 
   const reporters = input.users.filter((user) => user.group === "ATTENDEE" || user.group === "STAFF");
 
-  for (let index = 1; index <= 12; index += 1) {
+  for (let index = 1; index <= 24; index += 1) {
     const reportOnEvent = index % 2 === 1;
     const reporter = pickCyclic(reporters, index);
     const event = pickCyclic(input.events, index - 1);
@@ -48,23 +48,23 @@ export function buildModeration(input: {
         `https://evidence.event-demo.local/logs/${index}.txt`,
       ],
       status:
-        index <= 4
+        index <= 8
           ? AbuseReportStatus.OPEN
-          : index <= 8
+          : index <= 16
             ? AbuseReportStatus.UNDER_REVIEW
             : AbuseReportStatus.RESOLVED,
       eventId: reportOnEvent ? event.id : null,
       organizationId: reportOnEvent ? event.orgId : organization.id,
-      createdAt: subDays(input.now, 20 - index),
-      resolvedAt: index > 8 ? subDays(input.now, 5 - (index % 3)) : null,
+      createdAt: subDays(input.now, Math.max(1, 28 - index)),
+      resolvedAt: index > 16 ? subDays(input.now, 5 - (index % 3)) : null,
     });
 
     const severity =
-      index <= 3
+      index <= 6
         ? RiskSeverity.LOW
-        : index <= 6
+        : index <= 12
           ? RiskSeverity.MEDIUM
-          : index <= 9
+          : index <= 18
             ? RiskSeverity.HIGH
             : RiskSeverity.CRITICAL;
 
@@ -80,17 +80,17 @@ export function buildModeration(input: {
             : "MANUAL_MODERATION_TRIGGER",
       severity,
       status:
-        index <= 5
+        index <= 10
           ? RiskStatus.OPEN
-          : index <= 9
+          : index <= 18
             ? RiskStatus.INVESTIGATING
-            : index === 10
+            : index <= 21
               ? RiskStatus.MITIGATED
               : RiskStatus.CLOSED,
       eventId: index % 3 === 0 ? null : event.id,
       organizationId: organization.id,
       createdBy: reporter.id,
-      createdAt: addDays(subDays(input.now, 25), index),
+      createdAt: addDays(subDays(input.now, 30), index),
     });
   }
 

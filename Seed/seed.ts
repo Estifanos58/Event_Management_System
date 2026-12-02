@@ -319,6 +319,7 @@ async function main() {
   const events = buildEvents({
     now: seedNow,
     orgIds: organizations.profiles.map((organization) => organization.id),
+    organizations: organizations.profiles,
     organizerIds: users.organizerIds,
   });
   const auth = await buildAuthData({

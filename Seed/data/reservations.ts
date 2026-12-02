@@ -16,16 +16,19 @@ type ReservationSeedResult = {
   reservationItems: Prisma.ReservationItemCreateManyInput[];
 };
 
+const TOTAL_RESERVATIONS = 280;
+const CONFIRMED_LIMIT = 210;
+
 function statusForReservation(index: number): ReservationStatus {
-  if (index <= 80) {
+  if (index <= CONFIRMED_LIMIT) {
     return ReservationStatus.CONFIRMED;
   }
 
-  if (index <= 95) {
+  if (index <= 245) {
     return ReservationStatus.PENDING;
   }
 
-  if (index <= 103) {
+  if (index <= 265) {
     return ReservationStatus.EXPIRED;
   }
 
@@ -48,16 +51,14 @@ export function buildReservations(input: {
   );
   const holdFlowEvents = input.events;
 
-  let reservationItemIndex = 1;
-
-  for (let reservationIndex = 1; reservationIndex <= 110; reservationIndex += 1) {
+  for (let reservationIndex = 1; reservationIndex <= TOTAL_RESERVATIONS; reservationIndex += 1) {
     const status = statusForReservation(reservationIndex);
     const event =
-      reservationIndex <= 80
+      reservationIndex <= CONFIRMED_LIMIT
         ? pickCyclic(orderFlowEvents, reservationIndex - 1)
         : pickCyclic(holdFlowEvents, reservationIndex - 1);
     const userId = pickCyclic(input.attendeeIds, reservationIndex - 1);
-    const createdAt = addHours(subDays(input.now, 28), reservationIndex * 3);
+    const createdAt = addHours(subDays(input.now, 35), reservationIndex * 2);
 
     const expiresAt =
       status === ReservationStatus.EXPIRED
@@ -90,8 +91,11 @@ export function buildReservations(input: {
       updatedAt: addHours(createdAt, 1),
     });
 
-    const candidateTicketClasses = input.ticketClasses.filter((ticketClass) => ticketClass.eventId === event.id);
-    const primaryTier = reservationIndex % 7 === 0 ? "VIP" : reservationIndex % 2 === 0 ? "PAID" : "FREE";
+    const candidateTicketClasses = input.ticketClasses.filter(
+      (ticketClass) => ticketClass.eventId === event.id,
+    );
+    const primaryTier =
+      reservationIndex % 7 === 0 ? "VIP" : reservationIndex % 2 === 0 ? "PAID" : "FREE";
     const primaryTicketClass =
       candidateTicketClasses.find((ticketClass) => ticketClass.tier === primaryTier) ??
       candidateTicketClasses[0];
@@ -100,8 +104,7 @@ export function buildReservations(input: {
       continue;
     }
 
-    const primaryQuantity = reservationIndex <= 80 ? (reservationIndex % 3) + 1 : 1;
-
+    const primaryQuantity = reservationIndex <= CONFIRMED_LIMIT ? (reservationIndex % 3) + 1 : 1;
     const primaryItemId = ids.reservationItem(reservationIndex, 1);
 
     reservationItemProfiles.push({
@@ -117,8 +120,6 @@ export function buildReservations(input: {
       ticketClassId: primaryTicketClass.id,
       quantity: primaryQuantity,
     });
-
-    reservationItemIndex += 1;
 
     if (reservationIndex % 4 === 0 && candidateTicketClasses.length > 1) {
       const secondaryTicketClass =
@@ -140,12 +141,8 @@ export function buildReservations(input: {
         ticketClassId: secondaryTicketClass.id,
         quantity: 1,
       });
-
-      reservationItemIndex += 1;
     }
   }
-
-  void reservationItemIndex;
 
   return {
     reservationProfiles,

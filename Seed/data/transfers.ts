@@ -10,27 +10,30 @@ export function buildTicketTransfers(input: {
 }): Prisma.TicketTransferCreateManyInput[] {
   const transfers: Prisma.TicketTransferCreateManyInput[] = [];
 
-  const candidateTickets = input.tickets.filter((ticket) => ticket.status === "VALID").slice(0, 15);
+  const candidateTickets = input.tickets.filter((ticket) => ticket.status === "VALID").slice(0, 36);
 
   for (let index = 1; index <= candidateTickets.length; index += 1) {
     const ticket = candidateTickets[index - 1];
 
     let status: TicketTransferStatus;
 
-    if (index <= 5) {
+    if (index <= 12) {
       status = TicketTransferStatus.PENDING;
-    } else if (index <= 9) {
+    } else if (index <= 22) {
       status = TicketTransferStatus.ACCEPTED;
-    } else if (index <= 12) {
+    } else if (index <= 28) {
       status = TicketTransferStatus.EXPIRED;
-    } else if (index <= 14) {
+    } else if (index <= 33) {
       status = TicketTransferStatus.REJECTED;
     } else {
       status = TicketTransferStatus.CANCELLED;
     }
 
     const candidateRecipient = pickCyclic(input.attendeeIds, index + 3);
-    const toUserId = candidateRecipient === ticket.ownerId ? pickCyclic(input.attendeeIds, index + 13) : candidateRecipient;
+    const toUserId =
+      candidateRecipient === ticket.ownerId
+        ? pickCyclic(input.attendeeIds, index + 13)
+        : candidateRecipient;
     const expiresAt = addHours(ticket.issuedAt, 72 + index);
 
     transfers.push({

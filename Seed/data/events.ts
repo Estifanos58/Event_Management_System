@@ -8,45 +8,44 @@ import {
 import { addDays, addHours, eventWindow, subDays } from "../utils/dates";
 import { ids } from "../utils/ids";
 import { pickCyclic } from "../utils/helpers";
-import type { SeedEventProfile } from "./types";
+import type { SeedEventProfile, SeedOrganizationProfile } from "./types";
 
 export const eventImages = [
-  "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1515169067868-5387ec356754?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1464375117522-1311dd6f9b88?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=1600&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1511578314322-379afb476865?w=1600&auto=format&fit=crop&q=70",
+  "/images/tech-summit.jpg",
+  "/images/music-stage.jpg",
+  "/images/design-expo.jpg",
+  "/images/business-forum.jpg",
+  "/images/hero-gathering.jpg",
 ];
 
-const gallerySets = [
-  [
-    "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=1200&auto=format&fit=crop&q=70",
-    "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=1200&auto=format&fit=crop&q=70",
-    "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?w=1200&auto=format&fit=crop&q=70",
-  ],
-  [
-    "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=1200&auto=format&fit=crop&q=70",
-    "https://images.unsplash.com/photo-1503095396549-807759245b35?w=1200&auto=format&fit=crop&q=70",
-    "https://images.unsplash.com/photo-1460723237483-7a6dc9d0b212?w=1200&auto=format&fit=crop&q=70",
-  ],
-  [
-    "https://images.unsplash.com/photo-1515169067868-5387ec356754?w=1200&auto=format&fit=crop&q=70",
-    "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=1200&auto=format&fit=crop&q=70",
-    "https://images.unsplash.com/photo-1552664730-d307ca884978?w=1200&auto=format&fit=crop&q=70",
-  ],
-  [
-    "https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=1200&auto=format&fit=crop&q=70",
-    "https://images.unsplash.com/photo-1515169067868-5387ec356754?w=1200&auto=format&fit=crop&q=70",
-    "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=1200&auto=format&fit=crop&q=70",
-  ],
-];
+const CATEGORY_COVER_MAP: Record<string, string> = {
+  Tech: "/images/tech-summit.jpg",
+  Music: "/images/music-stage.jpg",
+  Design: "/images/design-expo.jpg",
+  Arts: "/images/design-expo.jpg",
+  Business: "/images/business-forum.jpg",
+  Health: "/images/hero-gathering.jpg",
+  Sports: "/images/hero-gathering.jpg",
+};
+
+const REGION_TIMEZONES: Record<string, string> = {
+  "Addis Ababa": "Africa/Addis_Ababa",
+  Cairo: "Africa/Cairo",
+  Nairobi: "Africa/Nairobi",
+  Kigali: "Africa/Kigali",
+  Lagos: "Africa/Lagos",
+  Accra: "Africa/Accra",
+  Johannesburg: "Africa/Johannesburg",
+  Casablanca: "Africa/Casablanca",
+  Dubai: "Asia/Dubai",
+  Doha: "Asia/Qatar",
+  London: "Europe/London",
+  Berlin: "Europe/Berlin",
+  Toronto: "America/Toronto",
+  Singapore: "Asia/Singapore",
+  Austin: "America/Chicago",
+  Tokyo: "Asia/Tokyo",
+};
 
 type EventSeedResult = {
   profiles: SeedEventProfile[];
@@ -65,6 +64,7 @@ type EventBlueprint = {
   title: string;
   category: string;
   description: string;
+  venueBase: string;
   status: EventStatus;
   visibility: EventVisibility;
   venueMode: VenueMode;
@@ -76,13 +76,15 @@ type EventBlueprint = {
   scenario: SeedEventProfile["scenario"];
 };
 
-const EVENTS_PER_ORGANIZER = 5;
+const EVENTS_PER_ORGANIZER = 6;
 
 const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
     title: "Tech Conference 2026",
     category: "Tech",
-    description: "A high-volume engineering conference with keynotes, expo halls, and sold-out ticket demand.",
+    description:
+      "A high-volume distributed systems and cloud infrastructure summit with mainstage keynotes and sold-out workshops.",
+    venueBase: "Millennium Convention Hall",
     status: EventStatus.PUBLISHED,
     visibility: EventVisibility.PUBLIC,
     venueMode: VenueMode.PHYSICAL,
@@ -96,7 +98,9 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
     title: "City Innovation Live Sprint",
     category: "Tech",
-    description: "A currently running innovation sprint with real-time check-ins and gate activity.",
+    description:
+      "Live full-stack product sprint running across parallel engineering tracks with active gate check-ins.",
+    venueBase: "Foundry Tech Commons",
     status: EventStatus.LIVE,
     visibility: EventVisibility.PUBLIC,
     venueMode: VenueMode.HYBRID,
@@ -110,7 +114,9 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
     title: "AI Workshop Intensive",
     category: "Tech",
-    description: "Completed hands-on workshop where attendees submitted feedback and ratings.",
+    description:
+      "Hands-on applied engineering workshop covering retrieval pipelines, evaluation harnesses, and production telemetry.",
+    venueBase: "Kanto Auditorium",
     status: EventStatus.COMPLETED,
     visibility: EventVisibility.PUBLIC,
     venueMode: VenueMode.PHYSICAL,
@@ -124,7 +130,9 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
     title: "Music Festival Night Lights",
     category: "Music",
-    description: "A festival cancelled due to severe weather with attendee updates and refunds in motion.",
+    description:
+      "Open-air brass and electronic music showcase postponed for severe weather with automated refund tracking.",
+    venueBase: "Harbor Amphitheater",
     status: EventStatus.CANCELLED,
     visibility: EventVisibility.PUBLIC,
     venueMode: VenueMode.PHYSICAL,
@@ -138,7 +146,9 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
     title: "Private VIP Networking Circle",
     category: "Business",
-    description: "Invite-only executive networking evening with premium lounge access.",
+    description:
+      "Invite-only executive roundtable connecting regional founders, institutional LPs, and studio directors.",
+    venueBase: "Glass Atrium Suite",
     status: EventStatus.PUBLISHED,
     visibility: EventVisibility.PRIVATE,
     venueMode: VenueMode.PHYSICAL,
@@ -152,7 +162,9 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
     title: "Hybrid Webinar Growth Playbook",
     category: "Business",
-    description: "Virtual-first strategic webinar with hybrid breakout rooms and digital networking.",
+    description:
+      "Virtual-first revenue strategy briefing with interactive breakout rooms and downloadable financial models.",
+    venueBase: "Digital Stage",
     status: EventStatus.PUBLISHED,
     visibility: EventVisibility.PUBLIC,
     venueMode: VenueMode.VIRTUAL,
@@ -164,9 +176,235 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
     scenario: "VIRTUAL",
   },
   {
+    title: "Design Systems & Architecture Expo",
+    category: "Design",
+    description:
+      "Industrial design exhibition, tactile material studies, and multi-brand design system critiques.",
+    venueBase: "Travertine Gallery Pavilion",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.HYBRID,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 17,
+    durationHours: 9,
+    totalCapacity: 260,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Late Night Brass & Synth Sessions",
+    category: "Music",
+    description:
+      "Intimate brick-and-timber hall concert featuring live jazz improvisation, analog synthesizers, and vinyl sets.",
+    venueBase: "Spree Acoustic Hall",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 11,
+    durationHours: 6,
+    totalCapacity: 420,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Community Cultural Arts Forum",
+    category: "Arts",
+    description:
+      "Live curation symposium bringing together contemporary sculptors, printmakers, and civic gallery directors.",
+    venueBase: "Meridian Cultural Wing",
+    status: EventStatus.LIVE,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 0,
+    durationHours: 10,
+    totalCapacity: 240,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Urban Endurance Half-Marathon & Clinic",
+    category: "Sports",
+    description:
+      "Timed 21K city course accompanied by pacing clinics, recovery zones, and sports physiology panels.",
+    venueBase: "Riverfront Athletic Track",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 24,
+    durationHours: 7,
+    totalCapacity: 750,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Preventive Health & Longevity Symposium",
+    category: "Health",
+    description:
+      "Evidence-based sessions on sleep science, metabolic health, and workplace ergonomics with live Q&A.",
+    venueBase: "Harbor Wellness Center",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.HYBRID,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 19,
+    durationHours: 8,
+    totalCapacity: 300,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Typography & Editorial Print Weekend",
+    category: "Design",
+    description:
+      "Two-day intensive covering variable fonts, grid geometry, and tactile bookbinding workshops.",
+    venueBase: "Oak Studio Annex",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 29,
+    durationHours: 9,
+    totalCapacity: 150,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "East & West Fintech Infrastructure Forum",
+    category: "Business",
+    description:
+      "Cross-border settlement rails, treasury architecture, and merchant payout engineering panels.",
+    venueBase: "Central Exchange Hall",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.HYBRID,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 12,
+    durationHours: 8,
+    totalCapacity: 340,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Open Source Rust & Systems Day",
+    category: "Tech",
+    description:
+      "Low-latency networking, compiler diagnostics, and memory-safe backend services presented by core maintainers.",
+    venueBase: "Atlas Engineering Theater",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 16,
+    durationHours: 9,
+    totalCapacity: 280,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Indie Acoustic & Chamber Showcase",
+    category: "Music",
+    description:
+      "Unplugged evening of string quartets, acoustic songwriters, and spatial audio listening rooms.",
+    venueBase: "Conservatory Loft",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 22,
+    durationHours: 5,
+    totalCapacity: 260,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Mindful Movement & Breathwork Retreat",
+    category: "Health",
+    description:
+      "Guided morning mobility, breath regulation workshops, and nutrition seminars led by certified clinicians.",
+    venueBase: "Botanical Atrium",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 15,
+    durationHours: 6,
+    totalCapacity: 140,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Regional Cycling Criterium & Fan Village",
+    category: "Sports",
+    description:
+      "High-speed twilight circuit racing paired with bike-fit stations, mechanical booths, and spectator stands.",
+    venueBase: "Metro Civic Circuit",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 28,
+    durationHours: 8,
+    totalCapacity: 520,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Contemporary Photography & Film Salon",
+    category: "Arts",
+    description:
+      "35mm documentary prints, independent short film screenings, and director conversations.",
+    venueBase: "Warehouse Gallery Four",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 20,
+    durationHours: 7,
+    totalCapacity: 210,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Platform Security Roundtable",
+    category: "Tech",
+    description:
+      "Completed security and privacy roundtable reviewing webhook hardening and zero-trust identity architecture.",
+    venueBase: "Digital Stage",
+    status: EventStatus.COMPLETED,
+    visibility: EventVisibility.UNLISTED,
+    venueMode: VenueMode.VIRTUAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: -18,
+    durationHours: 3,
+    totalCapacity: 120,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Spatial Product & Ceramic Object Fair",
+    category: "Design",
+    description:
+      "Completed studio fair spotlighting independent furniture makers, lighting designers, and ceramicists.",
+    venueBase: "Foundry Design Hall",
+    status: EventStatus.COMPLETED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: -22,
+    durationHours: 8,
+    totalCapacity: 220,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
     title: "Startup Community Demo Day",
     category: "Business",
-    description: "Early-stage product demos and investor Q&A sessions.",
+    description:
+      "Early-stage product demos and seed investor office hours currently in final organizer staging.",
+    venueBase: "Launchpad Garage",
     status: EventStatus.DRAFT,
     visibility: EventVisibility.UNLISTED,
     venueMode: VenueMode.PHYSICAL,
@@ -180,7 +418,9 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
     title: "University Club Hack Jam",
     category: "Tech",
-    description: "Campus coding challenge under review before publication.",
+    description:
+      "20-hour campus engineering marathon pending final safety and schedule review before publication.",
+    venueBase: "Campus Innovation Wing",
     status: EventStatus.IN_REVIEW,
     visibility: EventVisibility.UNLISTED,
     venueMode: VenueMode.PHYSICAL,
@@ -192,51 +432,11 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
     scenario: "STANDARD",
   },
   {
-    title: "Design Systems Summit",
-    category: "Design",
-    description: "Design and engineering collaboration summit with strong speaker lineup.",
-    status: EventStatus.PUBLISHED,
-    visibility: EventVisibility.PUBLIC,
-    venueMode: VenueMode.HYBRID,
-    registrationType: RegistrationType.OPEN,
-    startOffsetDays: 17,
-    durationHours: 9,
-    totalCapacity: 260,
-    waitlistEnabled: true,
-    scenario: "STANDARD",
-  },
-  {
-    title: "Community Builder Forum",
-    category: "Arts",
-    description: "Live forum with active attendee arrivals and community-led sessions.",
-    status: EventStatus.LIVE,
-    visibility: EventVisibility.PUBLIC,
-    venueMode: VenueMode.PHYSICAL,
-    registrationType: RegistrationType.OPEN,
-    startOffsetDays: 0,
-    durationHours: 10,
-    totalCapacity: 240,
-    waitlistEnabled: true,
-    scenario: "STANDARD",
-  },
-  {
-    title: "Platform Security Roundtable",
-    category: "Tech",
-    description: "Completed security and privacy roundtable with compliance follow-ups.",
-    status: EventStatus.COMPLETED,
-    visibility: EventVisibility.UNLISTED,
-    venueMode: VenueMode.VIRTUAL,
-    registrationType: RegistrationType.OPEN,
-    startOffsetDays: -18,
-    durationHours: 3,
-    totalCapacity: 120,
-    waitlistEnabled: false,
-    scenario: "STANDARD",
-  },
-  {
     title: "Future Commerce Expo",
     category: "Business",
-    description: "Postponed commerce expo awaiting finalized venue logistics.",
+    description:
+      "Postponed regional retail and supply-chain expo awaiting finalized convention hall dates.",
+    venueBase: "Riverfront Convention Hall",
     status: EventStatus.POSTPONED,
     visibility: EventVisibility.PUBLIC,
     venueMode: VenueMode.HYBRID,
@@ -247,13 +447,41 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
     waitlistEnabled: true,
     scenario: "STANDARD",
   },
+  {
+    title: "Global Virtual Product Design Critique",
+    category: "Design",
+    description:
+      "Live interactive portfolio review and interface motion workshop streamed for remote product teams.",
+    venueBase: "Digital Stage",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.VIRTUAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 10,
+    durationHours: 4,
+    totalCapacity: 600,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
 ];
 
 export function buildEvents(input: {
   now: Date;
-  orgIds: string[];
+  orgIds?: string[];
+  organizations?: SeedOrganizationProfile[];
   organizerIds: string[];
 }): EventSeedResult {
+  const orgLookup = new Map<string, SeedOrganizationProfile>();
+  if (input.organizations) {
+    for (const org of input.organizations) {
+      orgLookup.set(org.id, org);
+    }
+  }
+  const orgIds =
+    input.organizations && input.organizations.length > 0
+      ? input.organizations.map((org) => org.id)
+      : (input.orgIds ?? []);
+
   const profiles: SeedEventProfile[] = [];
 
   input.organizerIds.forEach((organizerId, organizerIndex) => {
@@ -261,42 +489,57 @@ export function buildEvents(input: {
       const absoluteIndex = organizerIndex * EVENTS_PER_ORGANIZER + slotIndex;
       const sequence = absoluteIndex + 1;
       const blueprint = pickCyclic(EVENT_BLUEPRINTS, absoluteIndex);
+      const assignedOrgId = pickCyclic(orgIds, organizerIndex + slotIndex);
+      const assignedOrg = orgLookup.get(assignedOrgId);
+      const region = assignedOrg?.region ?? "Addis Ababa";
+      const timezone = REGION_TIMEZONES[region] ?? "Africa/Addis_Ababa";
+
+      const dayDrift =
+        blueprint.status === EventStatus.LIVE
+          ? 0
+          : blueprint.status === EventStatus.COMPLETED
+            ? -Math.max(4, (organizerIndex % 5) * 3 + slotIndex)
+            : (organizerIndex % 6) * 2 + slotIndex;
+
       const { startAt, endAt } = eventWindow(
-        blueprint.startOffsetDays + organizerIndex * 2 + slotIndex,
+        blueprint.startOffsetDays + dayDrift,
         blueprint.durationHours,
       );
+
+      const coverImageUrl =
+        CATEGORY_COVER_MAP[blueprint.category] ?? pickCyclic(eventImages, absoluteIndex);
+
+      const editionSuffix = sequence <= EVENT_BLUEPRINTS.length ? "" : ` · Edition ${Math.ceil(sequence / EVENT_BLUEPRINTS.length)}`;
 
       profiles.push({
         sequence,
         id: ids.event(sequence),
-        orgId: pickCyclic(input.orgIds, organizerIndex),
+        orgId: assignedOrgId,
         createdBy: organizerId,
-        title: `${blueprint.title} - Series ${organizerIndex + 1}-${slotIndex + 1}`,
+        title: `${blueprint.title}${editionSuffix} (${region})`,
         category: blueprint.category,
-        description: `${blueprint.description} Hosted by organizer ${organizerIndex + 1}.`,
+        description: `${blueprint.description} Presented by ${assignedOrg?.displayName ?? `Organizer ${organizerIndex + 1}`} in ${region}.`,
         status: blueprint.status,
         visibility: blueprint.visibility,
         venueMode: blueprint.venueMode,
         registrationType: blueprint.registrationType,
         venueName:
-          blueprint.venueMode === VenueMode.VIRTUAL
-            ? "Online Event"
-            : `${blueprint.title.split(" ")[0]} Convention Center`,
+          blueprint.venueMode === VenueMode.VIRTUAL ? "Online Event" : blueprint.venueBase,
         venueAddress:
           blueprint.venueMode === VenueMode.VIRTUAL
             ? null
-            : `${20 + sequence} Central Avenue`,
+            : `${20 + sequence} Civic Plaza, ${region}`,
         virtualMeetingUrl:
           blueprint.venueMode === VenueMode.PHYSICAL
             ? null
             : `https://meet.event-demo.local/room/${sequence}`,
         startAt,
         endAt,
-        timezone: "Africa/Addis_Ababa",
+        timezone,
         totalCapacity: blueprint.totalCapacity,
         waitlistEnabled: blueprint.waitlistEnabled,
-        coverImageUrl: pickCyclic(eventImages, absoluteIndex),
-        galleryImages: absoluteIndex % 2 === 0 ? pickCyclic(gallerySets, absoluteIndex) : [],
+        coverImageUrl,
+        galleryImages: [],
         scenario: blueprint.scenario,
       });
     }
@@ -318,10 +561,10 @@ export function buildEvents(input: {
     totalCapacity: profile.totalCapacity,
     waitlistEnabled: profile.waitlistEnabled,
     slug: `${profile.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}-${profile.sequence}`,
-    brandingTheme: profile.sequence % 2 === 0 ? "sunrise-orange" : "amber-light",
-    brandingLogoUrl: `https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=400&auto=format&fit=crop&q=70&sig=${profile.sequence}`,
-    brandingPrimaryColor: profile.sequence % 2 === 0 ? "#F97316" : "#EA580C",
-    brandingAccentColor: profile.sequence % 2 === 0 ? "#FDBA74" : "#FB923C",
+    brandingTheme: profile.sequence % 2 === 0 ? "terracotta-editorial" : "obsidian-light",
+    brandingLogoUrl: null,
+    brandingPrimaryColor: profile.sequence % 2 === 0 ? "#D94E28" : "#0F1419",
+    brandingAccentColor: profile.sequence % 2 === 0 ? "#FDBA74" : "#D94E28",
     registrationFormConfig: {
       fields: [
         { key: "fullName", required: true },
@@ -346,7 +589,7 @@ export function buildEvents(input: {
     publishAt: addDays(profile.startAt, -10),
     version: 1,
     createdBy: profile.createdBy,
-    createdAt: subDays(input.now, 120 - index * 2),
+    createdAt: subDays(input.now, Math.max(1, 160 - index * 2)),
     updatedAt: addHours(profile.startAt, -30),
   }));
 

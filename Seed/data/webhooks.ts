@@ -38,7 +38,7 @@ export function buildWebhooks(input: {
 
   const organizerUsers = input.users.filter((user) => user.group === "ORGANIZER");
 
-  for (let index = 1; index <= 12; index += 1) {
+  for (let index = 1; index <= 24; index += 1) {
     const organization = pickCyclic(input.organizations, index - 1);
     const event = pickCyclic(input.events, index - 1);
     const creator = pickCyclic(organizerUsers, index - 1);
@@ -60,7 +60,7 @@ export function buildWebhooks(input: {
       activeSigningSecret: `secret_live_${index}`,
       previousSigningKeyId: index % 4 === 0 ? `key_prev_${index}` : null,
       previousSigningSecret: index % 4 === 0 ? `secret_prev_${index}` : null,
-      lastRotatedAt: index % 4 === 0 ? subDays(input.now, 18 - index) : null,
+      lastRotatedAt: index % 4 === 0 ? subDays(input.now, Math.max(1, 30 - index)) : null,
       createdBy: creator.id,
       createdAt: subDays(input.now, 90 - index),
       updatedAt: subDays(input.now, 8 - (index % 4)),
@@ -69,7 +69,7 @@ export function buildWebhooks(input: {
 
   let deliveryAttemptIndex = 1;
 
-  for (let index = 1; index <= 30; index += 1) {
+  for (let index = 1; index <= 75; index += 1) {
     const organization = pickCyclic(input.organizations, index - 1);
     const event = pickCyclic(input.events, index + 1);
     const status =
@@ -110,7 +110,7 @@ export function buildWebhooks(input: {
       updatedAt: addHours(subDays(input.now, 20 - (index % 10)), 6),
     });
 
-    const endpointId = ids.webhookEndpoint(((index - 1) % 12) + 1);
+    const endpointId = ids.webhookEndpoint(((index - 1) % 24) + 1);
 
     deliveryAttempts.push({
       id: ids.webhookDeliveryAttempt(deliveryAttemptIndex),

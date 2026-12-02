@@ -43,7 +43,7 @@ export function buildNotifications(input: {
   let deliveryIndex = 1;
   let attemptIndex = 1;
 
-  for (const order of input.orders.slice(0, 80)) {
+  for (const order of input.orders.slice(0, 210)) {
     const status =
       order.status === "COMPLETED"
         ? NotificationDeliveryStatus.SENT
@@ -119,7 +119,7 @@ export function buildNotifications(input: {
     deliveryIndex += 1;
   }
 
-  for (let reminderIndex = 1; reminderIndex <= 40; reminderIndex += 1) {
+  for (let reminderIndex = 1; reminderIndex <= 96; reminderIndex += 1) {
     const event = pickCyclic(input.events, reminderIndex);
     const user = pickCyclic(input.users, reminderIndex * 2);
     const status = reminderIndex % 9 === 0 ? NotificationDeliveryStatus.FAILED : NotificationDeliveryStatus.SENT;

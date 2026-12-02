@@ -11,6 +11,13 @@ const FEEDBACK_TAGS = [
   ["excellent-checkin", "friendly-staff"],
 ];
 
+const POSITIVE_REVIEWS = [
+  "Well-paced sessions, crisp acoustics, and effortless entry at the main gate.",
+  "Strong speaker lineup with practical technical depth and great networking.",
+  "Thoughtfully curated venue flow and attentive staff throughout the full program.",
+  "Smooth digital ticket validation and clear scheduling across tracks.",
+];
+
 export function buildFeedback(input: {
   tickets: SeedTicketProfile[];
   events: SeedEventProfile[];
@@ -46,15 +53,15 @@ export function buildFeedback(input: {
       rating,
       reviewText:
         rating >= 4
-          ? "Great event quality, smooth operations, and valuable content throughout the day."
-          : "Useful event overall, with a few areas to improve in pacing and venue logistics.",
+          ? POSITIVE_REVIEWS[(index - 1) % POSITIVE_REVIEWS.length]
+          : "Solid overall program, though breakout room transitions could be slightly tighter.",
       tags: FEEDBACK_TAGS[(index - 1) % FEEDBACK_TAGS.length],
       createdAt: addDays(event.endAt, Math.max(1, (index % 5) + 1)),
     });
 
     index += 1;
 
-    if (index > 24) {
+    if (index > 96) {
       break;
     }
   }

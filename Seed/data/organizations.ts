@@ -8,7 +8,9 @@ type OrganizationSeedResult = {
   organizations: Prisma.OrganizationCreateManyInput[];
 };
 
-const ORGANIZATION_BLUEPRINTS: Array<Pick<SeedOrganizationProfile, "legalName" | "displayName" | "region" | "defaultCurrency">> = [
+const ORGANIZATION_BLUEPRINTS: Array<
+  Pick<SeedOrganizationProfile, "legalName" | "displayName" | "region" | "defaultCurrency">
+> = [
   {
     legalName: "Aster Tech Events PLC",
     displayName: "Aster Tech Conferences",
@@ -69,6 +71,42 @@ const ORGANIZATION_BLUEPRINTS: Array<Pick<SeedOrganizationProfile, "legalName" |
     region: "Doha",
     defaultCurrency: "QAR",
   },
+  {
+    legalName: "Foundry Architecture & Design Guild",
+    displayName: "Foundry Design Collective",
+    region: "London",
+    defaultCurrency: "GBP",
+  },
+  {
+    legalName: "Spree Acoustic Productions GmbH",
+    displayName: "Spree Sound & Stage",
+    region: "Berlin",
+    defaultCurrency: "EUR",
+  },
+  {
+    legalName: "Northbound Civic Athletic Club",
+    displayName: "Northbound Endurance",
+    region: "Toronto",
+    defaultCurrency: "CAD",
+  },
+  {
+    legalName: "Harbor Health & Wellness Collective",
+    displayName: "Harbor Vitality Forum",
+    region: "Singapore",
+    defaultCurrency: "SGD",
+  },
+  {
+    legalName: "Meridian Cultural Exhibitions Inc",
+    displayName: "Meridian Arts Pavilion",
+    region: "Austin",
+    defaultCurrency: "USD",
+  },
+  {
+    legalName: "Kanto Systems Engineering Group",
+    displayName: "Kanto Engineering Labs",
+    region: "Tokyo",
+    defaultCurrency: "JPY",
+  },
 ];
 
 export function buildOrganizations(now: Date): OrganizationSeedResult {
@@ -86,8 +124,8 @@ export function buildOrganizations(now: Date): OrganizationSeedResult {
     displayName: profile.displayName,
     region: profile.region,
     defaultCurrency: profile.defaultCurrency,
-    kycStatus: index < 7 ? KycStatus.VERIFIED : KycStatus.PENDING,
-    createdAt: subDays(now, 200 - index * 4),
+    kycStatus: index < 12 ? KycStatus.VERIFIED : KycStatus.PENDING,
+    createdAt: subDays(now, 220 - index * 4),
     updatedAt: subDays(now, 40 - index),
   }));
 

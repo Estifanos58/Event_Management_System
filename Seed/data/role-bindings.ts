@@ -80,7 +80,7 @@ export function buildRoleBindings(input: {
           "notification.manage",
         ],
       },
-      createdAt: subDays(input.now, 110 - event.sequence),
+      createdAt: subDays(input.now, Math.max(1, 140 - event.sequence)),
     });
 
     index += 1;
@@ -120,7 +120,7 @@ export function buildRoleBindings(input: {
     index += 1;
   }
 
-  const attendees = input.users.filter((user) => user.group === "ATTENDEE").slice(0, 20);
+  const attendees = input.users.filter((user) => user.group === "ATTENDEE");
 
   for (const attendee of attendees) {
     bindings.push({

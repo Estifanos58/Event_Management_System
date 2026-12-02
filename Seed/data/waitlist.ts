@@ -21,19 +21,19 @@ export function buildWaitlist(input: {
     return waitlist;
   }
 
-  for (let index = 1; index <= 20; index += 1) {
+  for (let index = 1; index <= 42; index += 1) {
     const status: WaitlistStatus =
-      index <= 10
+      index <= 22
         ? WaitlistStatus.WAITING
-        : index <= 14
+        : index <= 30
           ? WaitlistStatus.NOTIFIED
-          : index <= 17
+          : index <= 36
             ? WaitlistStatus.CLAIMED
-            : index === 18
+            : index <= 39
               ? WaitlistStatus.EXPIRED
               : WaitlistStatus.REMOVED;
 
-    const createdAt = subDays(input.now, 4 - Math.floor(index / 5));
+    const createdAt = subDays(input.now, Math.max(0, 6 - Math.floor(index / 7)));
 
     waitlist.push({
       id: ids.waitlist(index),

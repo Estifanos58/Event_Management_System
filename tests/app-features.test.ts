@@ -165,3 +165,146 @@ test("timezone helpers validate, parse wall-clock timestamps, and format event s
   assert.match(schedule, /6:30\s*PM/i);
   assert.match(schedule, /9:30\s*PM/i);
 });
+
+test("expanded seed builders produce high-volume unique records across all event categories", async () => {
+  const {
+    buildCheckIns,
+    buildEvents,
+    buildEventSessions,
+    buildFeedback,
+    buildGates,
+    buildNotifications,
+    buildOrders,
+    buildOrganizations,
+    buildPayments,
+    buildReservations,
+    buildRoleBindings,
+    buildTicketClasses,
+    buildTicketTransfers,
+    buildTickets,
+    buildUsers,
+    buildWaitlist,
+    buildWebhooks,
+  } = await import("../Seed/data");
+  const { seedNow } = await import("../Seed/utils/dates");
+
+  const users = buildUsers(seedNow);
+  const organizations = buildOrganizations(seedNow);
+  const events = buildEvents({
+    now: seedNow,
+    orgIds: organizations.profiles.map((org) => org.id),
+    organizations: organizations.profiles,
+    organizerIds: users.organizerIds,
+  });
+  const ticketClasses = buildTicketClasses(events.profiles);
+  const sessions = buildEventSessions(events.profiles);
+  const gates = buildGates({
+    events: events.profiles,
+    ticketClasses: ticketClasses.profiles,
+    staffIds: users.staffIds.length > 0 ? users.staffIds : users.organizerIds,
+  });
+  const roleBindings = buildRoleBindings({
+    now: seedNow,
+    users: users.profiles,
+    organizations: organizations.profiles,
+    events: events.profiles,
+    gateStaffAssignments: gates.gateStaffAssignments,
+  });
+  const reservations = buildReservations({
+    now: seedNow,
+    events: events.profiles,
+    attendeeIds: users.attendeeIds,
+    ticketClasses: ticketClasses.profiles,
+  });
+  const orders = buildOrders({
+    reservations: reservations.reservationProfiles,
+    reservationItems: reservations.reservationItemProfiles,
+    ticketClasses: ticketClasses.profiles,
+  });
+  const payments = buildPayments({
+    orders: orders.orderProfiles,
+    fallbackRequestedBy: users.superAdminId,
+  });
+  const tickets = buildTickets({
+    orders: orders.orderProfiles,
+    reservations: reservations.reservationProfiles,
+    reservationItems: reservations.reservationItemProfiles,
+    events: events.profiles,
+    attendeeIds: users.attendeeIds,
+    refundedOrderIds: payments.refundedOrderIds,
+  });
+  const waitlist = buildWaitlist({
+    now: seedNow,
+    soldOutEventId: events.scenarioEventIds.soldOut,
+    attendeeIds: users.attendeeIds,
+    ticketClasses: ticketClasses.profiles,
+  });
+  const checkIns = buildCheckIns({
+    tickets: tickets.profiles,
+    events: events.profiles,
+    gates: gates.gates,
+    gateStaffAssignments: gates.gateStaffAssignments,
+  });
+  const transfers = buildTicketTransfers({
+    tickets: tickets.profiles,
+    attendeeIds: users.attendeeIds,
+  });
+  const feedback = buildFeedback({
+    tickets: tickets.profiles,
+    events: events.profiles,
+  });
+  const notifications = buildNotifications({
+    now: seedNow,
+    users: users.profiles,
+    events: events.profiles,
+    orders: orders.orderProfiles,
+  });
+  const webhooks = buildWebhooks({
+    now: seedNow,
+    organizations: organizations.profiles,
+    events: events.profiles,
+    users: users.profiles,
+  });
+
+  assert.ok(users.users.length >= 50, `Expected >= 50 users, got ${users.users.length}`);
+  assert.ok(organizations.organizations.length >= 15);
+  assert.ok(events.events.length >= 70, `Expected >= 70 events, got ${events.events.length}`);
+  assert.ok(ticketClasses.ticketClasses.length >= 200);
+  assert.ok(sessions.length >= 140);
+  assert.ok(roleBindings.length >= 100);
+  assert.ok(reservations.reservations.length >= 250);
+  assert.ok(orders.orders.length >= 200);
+  assert.ok(tickets.tickets.length >= 250);
+  assert.ok(waitlist.length >= 40);
+  assert.ok(checkIns.length >= 60);
+  assert.ok(transfers.length >= 20);
+  assert.ok(feedback.length >= 20);
+  assert.ok(notifications.deliveries.length >= 250);
+  assert.ok(webhooks.outboxEvents.length >= 60);
+
+  const uniqueEventIds = new Set(events.events.map((event) => event.id));
+  const uniqueSlugs = new Set(events.events.map((event) => event.slug));
+  const uniqueEmails = new Set(users.users.map((user) => user.email));
+  const uniqueQrTokens = new Set(tickets.tickets.map((ticket) => ticket.qrToken));
+  const uniqueFeedbackKeys = new Set(feedback.map((entry) => `${entry.eventId}:${entry.userId}`));
+
+  assert.equal(uniqueEventIds.size, events.events.length);
+  assert.equal(uniqueSlugs.size, events.events.length);
+  assert.equal(uniqueEmails.size, users.users.length);
+  assert.equal(uniqueQrTokens.size, tickets.tickets.length);
+  assert.equal(uniqueFeedbackKeys.size, feedback.length);
+
+  const discoverableCategories = new Set(
+    events.events
+      .filter((event) => (event.status === "PUBLISHED" || event.status === "LIVE") && event.visibility === "PUBLIC")
+      .map((event) => event.category),
+  );
+
+  for (const category of EVENT_CATEGORIES) {
+    assert.ok(
+      discoverableCategories.has(category),
+      `Missing discoverable seeded events for category ${category}`,
+    );
+  }
+});
+

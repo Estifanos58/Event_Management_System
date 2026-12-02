@@ -15,15 +15,15 @@ type OrderSeedResult = {
 };
 
 function statusForOrder(index: number): OrderStatus {
-  if (index <= 65) {
+  if (index <= 170) {
     return OrderStatus.COMPLETED;
   }
 
-  if (index <= 72) {
+  if (index <= 188) {
     return OrderStatus.FAILED;
   }
 
-  if (index <= 76) {
+  if (index <= 200) {
     return OrderStatus.CANCELLED;
   }
 
@@ -35,12 +35,16 @@ export function buildOrders(input: {
   reservationItems: SeedReservationItemProfile[];
   ticketClasses: SeedTicketClassProfile[];
 }): OrderSeedResult {
-  const reservationById = new Map(input.reservations.map((reservation) => [reservation.id, reservation]));
-  const ticketClassById = new Map(input.ticketClasses.map((ticketClass) => [ticketClass.id, ticketClass]));
+  const reservationById = new Map(
+    input.reservations.map((reservation) => [reservation.id, reservation]),
+  );
+  const ticketClassById = new Map(
+    input.ticketClasses.map((ticketClass) => [ticketClass.id, ticketClass]),
+  );
 
   const confirmedReservations = input.reservations
     .filter((reservation) => reservation.status === "CONFIRMED")
-    .slice(0, 80);
+    .slice(0, 210);
 
   const orderProfiles: SeedOrderProfile[] = [];
   const orders: Prisma.OrderCreateManyInput[] = [];
@@ -69,7 +73,9 @@ export function buildOrders(input: {
     const taxAmount = roundCurrency(subtotalAmount * 0.12);
     const feeAmount = roundCurrency(subtotalAmount * 0.06);
     const discountAmount = index % 9 === 0 ? roundCurrency(subtotalAmount * 0.08) : 0;
-    const totalAmount = roundCurrency(Math.max(0, subtotalAmount + taxAmount + feeAmount - discountAmount));
+    const totalAmount = roundCurrency(
+      Math.max(0, subtotalAmount + taxAmount + feeAmount - discountAmount),
+    );
 
     const createdAt = addHours(reservation.createdAt, 2);
     const completedAt = status === OrderStatus.COMPLETED ? addHours(createdAt, 1) : null;

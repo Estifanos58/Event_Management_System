@@ -43,11 +43,11 @@ export async function buildAuthData(input: {
       userId: user.id,
       expiresAt: addDays(input.now, 15 + sessionIndex),
       token: `session_token_${user.id}_${sessionIndex}`,
-      ipAddress: `192.168.0.${sessionIndex}`,
+      ipAddress: `192.168.${Math.floor(sessionIndex / 250)}.${(sessionIndex % 250) + 1}`,
       userAgent: "Seed Browser Agent",
       activeContextType,
       activeContextId,
-      createdAt: subDays(input.now, 8 - Math.floor(sessionIndex / 3)),
+      createdAt: subDays(input.now, Math.max(1, 14 - Math.floor(sessionIndex / 6))),
       updatedAt: addHours(subDays(input.now, 2), sessionIndex),
     });
   });
@@ -68,7 +68,7 @@ export async function buildAuthData(input: {
         refreshTokenExpiresAt: null,
         scope: "openid profile email",
         password: await hashPassword(user.password),
-        createdAt: subDays(input.now, 60 - accountIndex),
+        createdAt: subDays(input.now, Math.max(1, 90 - accountIndex)),
         updatedAt: subDays(input.now, 6 - (accountIndex % 4)),
       } satisfies Prisma.AccountCreateManyInput;
     }),

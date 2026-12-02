@@ -40,7 +40,7 @@ export function buildCheckIns(input: {
     }
   }
 
-  const checkInCount = Math.min(48, liveOrCompletedTickets.length);
+  const checkInCount = Math.min(160, liveOrCompletedTickets.length);
 
   for (let index = 1; index <= checkInCount; index += 1) {
     const ticket = liveOrCompletedTickets[index - 1];
@@ -92,7 +92,7 @@ export function buildCheckIns(input: {
           : status === CheckInStatus.REJECTED
             ? "Ticket not valid for selected gate"
             : null,
-      deviceId: `scanner_device_${(index % 6) + 1}`,
+      deviceId: `scanner_device_${(index % 8) + 1}`,
       clientScanId: ids.idempotency("scan", index),
       scannedAt,
       syncedAt: addHours(scannedAt, 1),

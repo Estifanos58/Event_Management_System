@@ -1,17 +1,29 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f9fafb;
-  --foreground: #111827;
+  --background: #faf9f6;
+  --foreground: #0f1419;
   --card: #ffffff;
-  --border: #e5e7eb;
-  --muted: #6b7280;
-  --primary: #f97316;
+  --surface-subtle: #f2efe9;
+  --border: #e6e3dc;
+  --muted: #5c636e;
+  --primary: #d94e28;
+  --primary-hover: #b83d1c;
   --primary-foreground: #ffffff;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 * {
   border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
@@ -20,5 +32,32 @@ body {
   background: var(--background);
   color: var(--foreground);
   color-scheme: light;
-  font-family: "Segoe UI", "Noto Sans", sans-serif;
+  font-family: var(--font-sans), "Segoe UI", system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

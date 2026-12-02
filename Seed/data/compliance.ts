@@ -79,24 +79,24 @@ export function buildComplianceData(input: {
 
   const dataDeletionRequests: Prisma.DataDeletionRequestCreateManyInput[] = [];
 
-  for (let index = 1; index <= 10; index += 1) {
+  for (let index = 1; index <= 18; index += 1) {
     const user = pickCyclic(input.users, index * 2);
 
     dataDeletionRequests.push({
       id: ids.dataDeletion(index),
       userId: user.id,
       status:
-        index <= 3
+        index <= 5
           ? DataDeletionRequestStatus.REQUESTED
-          : index <= 6
+          : index <= 11
             ? DataDeletionRequestStatus.PROCESSING
-            : index <= 9
+            : index <= 16
               ? DataDeletionRequestStatus.COMPLETED
               : DataDeletionRequestStatus.REJECTED,
       reason: "User requested account lifecycle cleanup as part of privacy controls.",
-      requestedAt: subDays(input.now, 20 - index),
-      processedAt: index > 3 ? subDays(input.now, 12 - index) : null,
-      processorNote: index === 10 ? "Rejected due to unresolved legal hold." : "Processed via privacy workflow.",
+      requestedAt: subDays(input.now, Math.max(1, 24 - index)),
+      processedAt: index > 5 ? subDays(input.now, Math.max(1, 20 - index)) : null,
+      processorNote: index >= 17 ? "Rejected due to unresolved legal hold." : "Processed via privacy workflow.",
       metadata: {
         ticketIdsRemoved: index * 2,
       },
@@ -105,17 +105,17 @@ export function buildComplianceData(input: {
 
   const dataExportJobs: Prisma.DataExportJobCreateManyInput[] = [];
 
-  for (let index = 1; index <= 12; index += 1) {
+  for (let index = 1; index <= 24; index += 1) {
     const organization = pickCyclic(input.organizations, index - 1);
     const event = pickCyclic(input.events, index);
     const requester = pickCyclic(input.users, index + 5);
 
     const status =
-      index <= 4
+      index <= 7
         ? DataExportStatus.QUEUED
-        : index <= 7
+        : index <= 13
           ? DataExportStatus.RUNNING
-          : index <= 10
+          : index <= 21
             ? DataExportStatus.COMPLETED
             : DataExportStatus.EXPIRED;
 
@@ -129,7 +129,7 @@ export function buildComplianceData(input: {
       requestedReason: "Compliance-ready reporting for finance and legal stakeholders.",
       completedAt: status === DataExportStatus.COMPLETED ? subDays(input.now, 2) : null,
       expiresAt: addDays(input.now, 15 + index),
-      createdAt: subDays(input.now, 16 - index),
+      createdAt: subDays(input.now, Math.max(1, 28 - index)),
     });
   }
 
