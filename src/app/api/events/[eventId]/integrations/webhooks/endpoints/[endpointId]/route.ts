@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toIntegrationErrorResponse } from "@/domains/integrations/errors";
 import { updateWebhookEndpoint } from "@/domains/integrations/service";
 
@@ -9,7 +10,7 @@ export async function PATCH(
 ) {
   try {
     const { eventId, endpointId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const endpoint = await updateWebhookEndpoint(eventId, endpointId, body);
 

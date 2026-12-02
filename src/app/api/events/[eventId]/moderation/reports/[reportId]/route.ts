@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toModerationErrorResponse } from "@/domains/moderation/errors";
 import { updateAbuseReportStatus } from "@/domains/moderation/service";
 
@@ -9,7 +10,7 @@ export async function PATCH(
 ) {
   try {
     const { eventId, reportId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const result = await updateAbuseReportStatus(eventId, reportId, body);
 

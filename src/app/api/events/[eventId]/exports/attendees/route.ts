@@ -1,4 +1,5 @@
 import { env } from "@/core/env";
+import { readJsonBody } from "@/core/http/request";
 import { enforceApiRateLimit } from "@/core/security/rate-limit";
 import {
   createEventAttendeeExportJob,
@@ -56,7 +57,7 @@ export async function POST(
       return rateLimitResponse;
     }
 
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const job = await createEventAttendeeExportJob(eventId, body);
 

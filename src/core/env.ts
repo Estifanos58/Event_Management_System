@@ -1,78 +1,117 @@
+import crypto from "node:crypto";
 import { z } from "zod";
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  DATABASE_URL: z.string().min(1).default("postgresql://localhost:5432/event_empire"),
-  REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
-  BETTER_AUTH_SECRET: z.string().min(1).default("dev-only-better-auth-secret-change-me"),
-  CHECKIN_QR_SECRET: z.string().min(1).optional(),
-  BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
-  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
-  CHAPA_SECRET_KEY: z.string().min(1).default("mock-chapa-secret-key"),
-  CHAPA_WEBHOOK_SECRET: z.string().min(1).default("mock-chapa-webhook-secret"),
-  CHAPA_BASE_URL: z.string().url().default("https://api.chapa.co/v1"),
-  GMAIL_SMTP_USER: z.string().email("GMAIL_SMTP_USER must be a valid email address").optional(),
-  GMAIL_SMTP_APP_PASSWORD: z.string().min(1).optional(),
-  EMAIL_FROM_NAME: z.string().trim().min(1).default("Dinkinesh - EEMS"),
-  EMAIL_FROM_ADDRESS: z.string().email("EMAIL_FROM_ADDRESS must be a valid email address").optional(),
-  EMAIL_REPLY_TO: z.string().email("EMAIL_REPLY_TO must be a valid email address").optional(),
-  SECURITY_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
-  SECURITY_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(25),
-  SECURITY_HIGH_RISK_RATE_LIMIT_MAX_REQUESTS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(12),
-  SECURITY_WEBHOOK_REPLAY_WINDOW_SECONDS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(900),
-  SECURITY_WEBHOOK_MAX_CLOCK_SKEW_SECONDS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(300),
-  DATA_EXPORT_TTL_HOURS: z.coerce.number().int().positive().default(24),
-  DATA_EXPORT_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
-  INBOUND_PAYLOAD_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
-  NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().positive().default(120),
-  OPS_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-  OPS_METRICS_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
-  OPS_ALERT_SUPPRESSION_SECONDS: z.coerce.number().int().positive().default(900),
-  OPS_ALERT_PAYMENT_CAPTURE_NO_TICKET_MINUTES: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(10),
-  OPS_ALERT_INVENTORY_DRIFT_THRESHOLD: z.coerce.number().int().min(0).default(0),
-  OPS_ALERT_CHECKIN_API_P95_MS_THRESHOLD: z.coerce
-    .number()
-    .positive()
-    .default(250),
-  OPS_ALERT_CHECKIN_ERROR_RATE_THRESHOLD: z.coerce
-    .number()
-    .min(0)
-    .max(1)
-    .default(0.05),
-  OPS_ALERT_WEBHOOK_BACKLOG_THRESHOLD: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(500),
-  OPS_ALERT_WEBHOOK_DEAD_LETTER_THRESHOLD: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(25),
-  OPS_ALERT_DEPENDENCY_FAILURE_COUNT_THRESHOLD: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(50),
-  WS_PORT: z.coerce.number().int().positive().default(3001),
-  WS_ALLOWED_ORIGIN: z.string().url().default("http://localhost:3000"),
-});
+const globalForEnv = globalThis as unknown as {
+  __ephemeralDevAuthSecret?: string;
+};
+
+function getEphemeralDevAuthSecret() {
+  if (!globalForEnv.__ephemeralDevAuthSecret) {
+    globalForEnv.__ephemeralDevAuthSecret = crypto.randomBytes(32).toString("hex");
+  }
+
+  return globalForEnv.__ephemeralDevAuthSecret;
+}
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    DATABASE_URL: z.string().min(1).optional(),
+    REDIS_URL: z.string().min(1).optional(),
+    BETTER_AUTH_SECRET: z.string().min(1).optional(),
+    CHECKIN_QR_SECRET: z.string().min(1).optional(),
+    BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
+    NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+    CHAPA_SECRET_KEY: z.string().min(1).optional(),
+    CHAPA_WEBHOOK_SECRET: z.string().min(1).optional(),
+    CHAPA_BASE_URL: z.string().url().default("https://api.chapa.co/v1"),
+    GMAIL_SMTP_USER: z
+      .string()
+      .email("GMAIL_SMTP_USER must be a valid email address")
+      .optional(),
+    GMAIL_SMTP_APP_PASSWORD: z.string().min(1).optional(),
+    EMAIL_FROM_NAME: z.string().trim().min(1).default("Dinkinesh - EEMS"),
+    EMAIL_FROM_ADDRESS: z
+      .string()
+      .email("EMAIL_FROM_ADDRESS must be a valid email address")
+      .optional(),
+    EMAIL_REPLY_TO: z
+      .string()
+      .email("EMAIL_REPLY_TO must be a valid email address")
+      .optional(),
+    SMS_WEBHOOK_URL: z.string().url().optional(),
+    SMS_WEBHOOK_AUTH_TOKEN: z.string().min(1).optional(),
+    PUSH_WEBHOOK_URL: z.string().url().optional(),
+    PUSH_WEBHOOK_AUTH_TOKEN: z.string().min(1).optional(),
+    SECURITY_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+    SECURITY_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(25),
+    SECURITY_HIGH_RISK_RATE_LIMIT_MAX_REQUESTS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(12),
+    SECURITY_WEBHOOK_REPLAY_WINDOW_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(900),
+    SECURITY_WEBHOOK_MAX_CLOCK_SKEW_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(300),
+    DATA_EXPORT_TTL_HOURS: z.coerce.number().int().positive().default(24),
+    DATA_EXPORT_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+    INBOUND_PAYLOAD_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+    NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().positive().default(120),
+    OPS_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+    OPS_METRICS_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
+    OPS_ALERT_SUPPRESSION_SECONDS: z.coerce.number().int().positive().default(900),
+    OPS_ALERT_PAYMENT_CAPTURE_NO_TICKET_MINUTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10),
+    OPS_ALERT_INVENTORY_DRIFT_THRESHOLD: z.coerce.number().int().min(0).default(0),
+    OPS_ALERT_CHECKIN_API_P95_MS_THRESHOLD: z.coerce
+      .number()
+      .positive()
+      .default(250),
+    OPS_ALERT_CHECKIN_ERROR_RATE_THRESHOLD: z.coerce
+      .number()
+      .min(0)
+      .max(1)
+      .default(0.05),
+    OPS_ALERT_WEBHOOK_BACKLOG_THRESHOLD: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(500),
+    OPS_ALERT_WEBHOOK_DEAD_LETTER_THRESHOLD: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(25),
+    OPS_ALERT_DEPENDENCY_FAILURE_COUNT_THRESHOLD: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(50),
+    WS_PORT: z.coerce.number().int().positive().default(3001),
+    WS_ALLOWED_ORIGIN: z.string().min(1).default("http://localhost:3000"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.NODE_ENV === "production") {
+      if (!data.BETTER_AUTH_SECRET || data.BETTER_AUTH_SECRET.length < 32) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["BETTER_AUTH_SECRET"],
+          message:
+            "BETTER_AUTH_SECRET must be explicitly configured (at least 32 characters) in production.",
+        });
+      }
+    }
+  });
 
 const parsed = envSchema.safeParse({
   NODE_ENV: process.env.NODE_ENV,
@@ -90,6 +129,10 @@ const parsed = envSchema.safeParse({
   EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || undefined,
   EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS || undefined,
   EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO || undefined,
+  SMS_WEBHOOK_URL: process.env.SMS_WEBHOOK_URL || undefined,
+  SMS_WEBHOOK_AUTH_TOKEN: process.env.SMS_WEBHOOK_AUTH_TOKEN || undefined,
+  PUSH_WEBHOOK_URL: process.env.PUSH_WEBHOOK_URL || undefined,
+  PUSH_WEBHOOK_AUTH_TOKEN: process.env.PUSH_WEBHOOK_AUTH_TOKEN || undefined,
   SECURITY_RATE_LIMIT_WINDOW_SECONDS: process.env.SECURITY_RATE_LIMIT_WINDOW_SECONDS,
   SECURITY_RATE_LIMIT_MAX_REQUESTS: process.env.SECURITY_RATE_LIMIT_MAX_REQUESTS,
   SECURITY_HIGH_RISK_RATE_LIMIT_MAX_REQUESTS:
@@ -128,4 +171,8 @@ if (!parsed.success) {
   throw new Error("Environment variable validation failed");
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  BETTER_AUTH_SECRET:
+    parsed.data.BETTER_AUTH_SECRET ?? getEphemeralDevAuthSecret(),
+};

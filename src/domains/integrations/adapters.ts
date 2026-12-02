@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { verifyChapaPayloadSignature } from "@/core/chapa/signature";
 import { IntegrationDomainError } from "@/domains/integrations/errors";
 import type { IntegrationProviderType } from "@/domains/integrations/types";
@@ -107,6 +108,16 @@ const chapaPaymentAdapter: InboundProviderAdapter = {
   },
 };
 
+function timingSafeStringEqual(provided: string | null, expected: string): boolean {
+  if (!provided) {
+    return false;
+  }
+
+  const providedHash = crypto.createHash("sha256").update(provided).digest();
+  const expectedHash = crypto.createHash("sha256").update(expected).digest();
+  return crypto.timingSafeEqual(providedHash, expectedHash);
+}
+
 function createSharedSecretAdapter(
   providerType: IntegrationProviderType,
   provider: string,
@@ -116,12 +127,12 @@ function createSharedSecretAdapter(
     providerType,
     provider,
     verifySignature(input) {
-      const secret = process.env[envSecretName];
+      const secret = process.env[envSecretName]?.trim();
       if (!secret) {
         return false;
       }
 
-      return Boolean(input.signature && input.signature === secret);
+      return timingSafeStringEqual(input.signature, secret);
     },
     extractProviderEventId(payload) {
       return extractCommonProviderEventId(payload);
@@ -163,19 +174,17 @@ export function resolveInboundProviderAdapter(
 ): InboundProviderAdapter {
   const normalized = normalizeProvider(provider);
 
-  const adapter =
-    adapters.find(
-      (candidate) =>
-        candidate.providerType === providerType &&
-        normalizeProvider(candidate.provider) === normalized,
-    ) ??
-    adapters.find((candidate) => candidate.providerType === providerType);
+  const adapter = adapters.find(
+    (candidate) =>
+      candidate.providerType === providerType &&
+      normalizeProvider(candidate.provider) === normalized,
+  );
 
   if (!adapter) {
     throw new IntegrationDomainError(
       422,
       "INTEGRATION_PROVIDER_NOT_SUPPORTED",
-      `No adapter is registered for provider type ${providerType}.`,
+      `Unsupported integration provider '${normalized || provider}' for type ${providerType}.`,
     );
   }
 

@@ -1,5 +1,10 @@
 import crypto from "node:crypto";
-import { redis } from "@/core/redis/client";
+import {
+  ensureRedisReady,
+  RATE_LIMIT_ATOMIC_SCRIPT,
+  redis,
+  type RedisClientLike,
+} from "@/core/redis/client";
 
 type RateLimitPolicy = {
   namespace: string;
@@ -51,18 +56,30 @@ function toBucketKey(request: Request, policy: RateLimitPolicy) {
   return `rate_limit:${policy.namespace}:${digest}`;
 }
 
-async function evaluateRedisRateLimit(
+export async function evaluateRedisRateLimit(
   key: string,
   policy: RateLimitPolicy,
+  client: RedisClientLike = redis,
 ): Promise<RateLimitDecision> {
-  const current = await redis.incr(key);
-
-  if (current === 1) {
-    await redis.expire(key, policy.windowSeconds);
+  const ready = await ensureRedisReady(client);
+  if (!ready) {
+    throw new Error("Redis is unavailable.");
   }
 
-  const ttl = await redis.ttl(key);
-  const retryAfterSeconds = ttl > 0 ? ttl : policy.windowSeconds;
+  const windowMs = Math.max(1_000, policy.windowSeconds * 1_000);
+  const rawResult = (await client.eval(
+    RATE_LIMIT_ATOMIC_SCRIPT,
+    1,
+    key,
+    windowMs,
+  )) as [number | string, number | string];
+
+  const current = Number(rawResult[0] ?? 1);
+  const pttlMs = Number(rawResult[1] ?? windowMs);
+  const retryAfterSeconds = Math.max(
+    1,
+    Math.ceil((pttlMs > 0 ? pttlMs : windowMs) / 1_000),
+  );
   const remaining = Math.max(0, policy.maxRequests - current);
   const resetAt = Date.now() + retryAfterSeconds * 1_000;
 

@@ -1,4 +1,5 @@
-import { ScopeType } from "@prisma/client";
+import { Prisma, ScopeType } from "@prisma/client";
+import { ZodError } from "zod";
 import { recordAuthorizationDecision } from "@/core/audit/audit";
 import { getServerSessionOrNull } from "@/core/auth/session";
 import { prisma } from "@/core/db/prisma";
@@ -146,8 +147,61 @@ export function toErrorResponse(error: unknown): Response {
     );
   }
 
+  if (error instanceof ZodError) {
+    return Response.json(
+      {
+        error: error.issues[0]?.message ?? "Invalid request payload.",
+        code: "BAD_REQUEST",
+      },
+      {
+        status: 400,
+      },
+    );
+  }
+
+  if (error instanceof SyntaxError) {
+    return Response.json(
+      {
+        error: "Malformed JSON request body.",
+        code: "BAD_REQUEST",
+      },
+      {
+        status: 400,
+      },
+    );
+  }
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") {
+      return Response.json(
+        {
+          error: "A conflicting record already exists.",
+          code: "CONFLICT",
+        },
+        {
+          status: 409,
+        },
+      );
+    }
+
+    if (error.code === "P2025") {
+      return Response.json(
+        {
+          error: "Requested resource was not found.",
+          code: "NOT_FOUND",
+        },
+        {
+          status: 404,
+        },
+      );
+    }
+  }
+
+  const isProduction = process.env.NODE_ENV === "production";
   const fallbackMessage =
-    error instanceof Error ? error.message : "Unexpected server error.";
+    !isProduction && error instanceof Error
+      ? error.message
+      : "Unexpected server error.";
 
   return Response.json(
     {

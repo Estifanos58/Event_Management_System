@@ -1,4 +1,5 @@
 import { env } from "@/core/env";
+import { readJsonBody } from "@/core/http/request";
 import { enforceApiRateLimit } from "@/core/security/rate-limit";
 import { toTicketingErrorResponse } from "@/domains/ticketing/errors";
 import { executeOrderRefund } from "@/domains/payments/service";
@@ -24,7 +25,7 @@ export async function POST(
       return rateLimitResponse;
     }
 
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const result = await executeOrderRefund(
       eventId,

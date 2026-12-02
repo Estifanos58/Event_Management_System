@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CheckInStatus, OrderStatus, ReservationStatus } from "@prisma/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
+import { formatEventScheduleRange } from "@/core/time/timezone";
 import { getEventDetailSnapshot } from "@/domains/events/service";
 
 type OrganizerEventOverviewPageProps = {
@@ -114,7 +115,11 @@ export default async function OrganizerEventOverviewPage({
             </p>
             <p>
               <span className="font-medium text-gray-900">Schedule:</span>{" "}
-              {snapshot.event.startAt.toLocaleString()} to {snapshot.event.endAt.toLocaleString()}
+              {formatEventScheduleRange(
+                snapshot.event.startAt,
+                snapshot.event.endAt,
+                snapshot.event.timezone,
+              )}
             </p>
             <p>
               <span className="font-medium text-gray-900">Timezone:</span> {snapshot.event.timezone}

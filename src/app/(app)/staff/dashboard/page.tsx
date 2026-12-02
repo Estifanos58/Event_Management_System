@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
+import { formatEventScheduleRange } from "@/core/time/timezone";
 import { requireDashboardSnapshot } from "@/app/(app)/_lib/access";
 
 type StaffDashboardEventRow = {
@@ -142,7 +143,7 @@ export default async function StaffDashboardPage() {
                       <div>
                         <p className="font-semibold text-gray-900">{event.title}</p>
                         <p className="mt-1 text-xs text-gray-500">
-                          {event.startAt.toLocaleString()} to {event.endAt.toLocaleString()}
+                          {formatEventScheduleRange(event.startAt, event.endAt, event.timezone)}
                         </p>
                         <p className="mt-1 text-xs text-gray-500">
                           {event.status} / {event.timezone}

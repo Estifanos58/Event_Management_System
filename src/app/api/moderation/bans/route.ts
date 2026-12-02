@@ -1,5 +1,6 @@
 import { AuthorizationError } from "@/domains/identity/guards";
 import { getServerSessionOrNull } from "@/core/auth/session";
+import { readJsonBody } from "@/core/http/request";
 import { toModerationErrorResponse } from "@/domains/moderation/errors";
 import {
   createModerationBan,
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
     const result = await createModerationBan(body);
 
     return Response.json(

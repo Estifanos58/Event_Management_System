@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { getEventDetailSnapshot } from "@/domains/events/service";
 import { StaffCheckInOpsConsole } from "@/components/staff/checkin/checkin-ops-console";
 import { CheckInRealtimeConsole } from "@/components/staff/realtime/checkin-realtime-console";
@@ -114,9 +115,13 @@ export default async function StaffEventOperationsPage({
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Window</p>
-            <p className="mt-2 text-xs text-gray-900">{event.startAt.toLocaleString()}</p>
-            <p className="mt-1 text-xs text-gray-500">to {event.endAt.toLocaleString()}</p>
+            <p className="text-xs uppercase tracking-widest text-gray-500">Window ({event.timezone})</p>
+            <p className="mt-2 text-xs text-gray-900">
+              {formatDateTimeInTimezone(event.startAt, event.timezone)}
+            </p>
+            <p className="mt-1 text-xs text-gray-500">
+              to {formatDateTimeInTimezone(event.endAt, event.timezone)}
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -166,7 +171,9 @@ export default async function StaffEventOperationsPage({
                         {entry.ticket.attendee.name || "Unnamed attendee"}
                       </td>
                       <td className="py-3 pr-4 text-gray-500">{entry.scanner.name || "Unknown"}</td>
-                      <td className="py-3 text-gray-500">{entry.scannedAt.toLocaleString()}</td>
+                      <td className="py-3 text-gray-500">
+                        {formatDateTimeInTimezone(entry.scannedAt, event.timezone)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

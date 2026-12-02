@@ -24,6 +24,7 @@ export type SeedEventProfile = {
   orgId: string;
   createdBy: string;
   title: string;
+  category: string;
   description: string;
   status: EventStatus;
   visibility: EventVisibility;

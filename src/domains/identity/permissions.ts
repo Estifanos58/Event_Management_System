@@ -75,6 +75,10 @@ export async function resolveOrganizationIdFromContext(
 }
 
 async function loadRoleBindings(userId: string, context: AccessContext) {
+  if (context.type === ScopeType.PERSONAL && context.id !== userId) {
+    return [];
+  }
+
   const candidates: Prisma.RoleBindingWhereInput[] = [
     {
       scopeType: ScopeType.PLATFORM,
@@ -84,13 +88,6 @@ async function loadRoleBindings(userId: string, context: AccessContext) {
       scopeId: context.id,
     },
   ];
-
-  if (context.type === ScopeType.PERSONAL) {
-    candidates.push({
-      scopeType: ScopeType.PERSONAL,
-      scopeId: userId,
-    });
-  }
 
   const orgId = await resolveOrganizationIdFromContext(context);
   if (orgId && context.type === ScopeType.EVENT) {

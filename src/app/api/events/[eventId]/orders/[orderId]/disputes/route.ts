@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toTicketingErrorResponse } from "@/domains/ticketing/errors";
 import { recordPaymentDispute } from "@/domains/payments/service";
 import type { RecordPaymentDisputeInput } from "@/domains/payments/types";
@@ -10,7 +11,7 @@ export async function POST(
 ) {
   try {
     const { eventId, orderId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const result = await recordPaymentDispute(
       eventId,

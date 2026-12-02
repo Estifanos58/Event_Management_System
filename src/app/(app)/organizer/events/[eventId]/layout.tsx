@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatEventScheduleRange } from "@/core/time/timezone";
 import { getEventDetailSnapshot } from "@/domains/events/service";
 
 const WORKSPACE_LINKS = [
@@ -25,8 +26,8 @@ type OrganizerEventWorkspaceLayoutProps = {
   }>;
 };
 
-function formatDateRange(startAt: Date, endAt: Date) {
-  return `${startAt.toLocaleString()} to ${endAt.toLocaleString()}`;
+function formatDateRange(startAt: Date, endAt: Date, timezone: string) {
+  return formatEventScheduleRange(startAt, endAt, timezone);
 }
 
 export default async function OrganizerEventWorkspaceLayout({
@@ -65,7 +66,7 @@ export default async function OrganizerEventWorkspaceLayout({
             <p>Status: {event.status}</p>
             <p>Timezone: {event.timezone}</p>
             <p>Sales: {event.ticketSalesPaused ? "Paused" : "Active"}</p>
-            <p>Schedule: {formatDateRange(event.startAt, event.endAt)}</p>
+            <p>Schedule: {formatDateRange(event.startAt, event.endAt, event.timezone)}</p>
           </div>
 
           <nav className="flex flex-wrap gap-2 rounded-2xl border border-gray-200 bg-gray-50 p-2 text-xs font-semibold">

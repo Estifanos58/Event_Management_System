@@ -444,6 +444,7 @@ model Event {
   id          String          @id @default(cuid())
   orgId       String
   title       String
+  category    String?
   description String?
   coverImageUrl String?
   galleryImages Json?
@@ -506,6 +507,7 @@ model Event {
   @@index([orgId, status])
   @@index([startAt, endAt])
   @@index([visibility, status])
+  @@index([category])
 }
 
 model EventSession {
@@ -1088,6 +1090,8 @@ model WebhookOutboxEvent {
   attemptCount   Int               @default(0)
   maxAttempts    Int               @default(8)
   nextAttemptAt  DateTime          @default(now())
+  lockedAt       DateTime?
+  lockedBy       String?
   lastError      String?
   deadLetteredAt DateTime?
   deliveredAt    DateTime?
@@ -1100,6 +1104,7 @@ model WebhookOutboxEvent {
   deliveries WebhookDeliveryAttempt[]
 
   @@index([status, nextAttemptAt])
+  @@index([status, lockedAt, nextAttemptAt])
   @@index([orgId, eventType, createdAt])
   @@index([eventId, eventType, createdAt])
 }
@@ -1179,6 +1184,8 @@ model NotificationDelivery {
   status          NotificationDeliveryStatus @default(PENDING)
   scheduledFor    DateTime                   @default(now())
   nextAttemptAt   DateTime                   @default(now())
+  lockedAt        DateTime?
+  lockedBy        String?
   attemptCount    Int                        @default(0)
   maxAttempts     Int                        @default(6)
   sentAt          DateTime?
@@ -1197,6 +1204,7 @@ model NotificationDelivery {
   attempts NotificationDeliveryAttempt[]
 
   @@index([status, nextAttemptAt])
+  @@index([status, lockedAt, nextAttemptAt])
   @@index([userId, createdAt])
   @@index([eventId, type, createdAt])
   @@index([orgId, type, createdAt])

@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { parseDateTimeInTimezone } from "@/core/time/timezone";
 import type { EventDuplicateMode } from "@/domains/events/types";
 import {
   assignEventStaff,
@@ -9,6 +10,7 @@ import {
   createEventSession,
   createEventTicketClass,
   duplicateEventAsDraft,
+  getEventTimezone,
   parseEventDuplicateMode,
   setEventTicketSalesPaused,
   transitionEventStatus,
@@ -75,10 +77,12 @@ export async function createEventDraftAction(
     const seedSessionCapacity = getString(formData, "seedSessionCapacity");
     const publishAtValue = getString(formData, "publishAt");
     const totalCapacityValue = getString(formData, "totalCapacity");
+    const timezone = getString(formData, "timezone");
 
     const event = await createEventDraft({
       title: getString(formData, "title"),
       description: getString(formData, "description"),
+      category: getString(formData, "category") || undefined,
       coverImageUrl: getString(formData, "coverImageUrl") || undefined,
       galleryImages: getString(formData, "galleryImages") || undefined,
       visibility: getString(formData, "visibility") as
@@ -98,10 +102,12 @@ export async function createEventDraftAction(
       virtualMeetingUrl: getString(formData, "virtualMeetingUrl"),
       totalCapacity: totalCapacityValue ? Number(totalCapacityValue) : undefined,
       waitlistEnabled: getBoolean(formData, "waitlistEnabled"),
-      timezone: getString(formData, "timezone"),
-      startAt: new Date(getString(formData, "startAt")),
-      endAt: new Date(getString(formData, "endAt")),
-      publishAt: publishAtValue ? new Date(publishAtValue) : undefined,
+      timezone,
+      startAt: parseDateTimeInTimezone(getString(formData, "startAt"), timezone),
+      endAt: parseDateTimeInTimezone(getString(formData, "endAt"), timezone),
+      publishAt: publishAtValue
+        ? parseDateTimeInTimezone(publishAtValue, timezone)
+        : undefined,
       seedSession: seedSessionTitle
         ? {
             title: seedSessionTitle,
@@ -133,10 +139,12 @@ export async function updateEventBasicsAction(
   try {
     const publishAtValue = getString(formData, "publishAt");
     const totalCapacityValue = getString(formData, "totalCapacity");
+    const timezone = getString(formData, "timezone");
 
     await updateEventBasics(eventId, {
       title: getString(formData, "title"),
       description: getString(formData, "description"),
+      category: getString(formData, "category"),
       coverImageUrl: getString(formData, "coverImageUrl") || undefined,
       galleryImages: getString(formData, "galleryImages") || undefined,
       visibility: getString(formData, "visibility") as
@@ -156,10 +164,12 @@ export async function updateEventBasicsAction(
       virtualMeetingUrl: getString(formData, "virtualMeetingUrl"),
       totalCapacity: totalCapacityValue ? Number(totalCapacityValue) : undefined,
       waitlistEnabled: getBoolean(formData, "waitlistEnabled"),
-      timezone: getString(formData, "timezone"),
-      startAt: new Date(getString(formData, "startAt")),
-      endAt: new Date(getString(formData, "endAt")),
-      publishAt: publishAtValue ? new Date(publishAtValue) : undefined,
+      timezone,
+      startAt: parseDateTimeInTimezone(getString(formData, "startAt"), timezone),
+      endAt: parseDateTimeInTimezone(getString(formData, "endAt"), timezone),
+      publishAt: publishAtValue
+        ? parseDateTimeInTimezone(publishAtValue, timezone)
+        : undefined,
     });
 
     redirect(`/organizer/events/${eventId}`);
@@ -238,10 +248,11 @@ export async function createEventSessionAction(
   }
 
   try {
+    const timezone = await getEventTimezone(eventId);
     await createEventSession(eventId, {
       title: getString(formData, "title"),
-      startAt: new Date(getString(formData, "startAt")),
-      endAt: new Date(getString(formData, "endAt")),
+      startAt: parseDateTimeInTimezone(getString(formData, "startAt"), timezone),
+      endAt: parseDateTimeInTimezone(getString(formData, "endAt"), timezone),
       room: getString(formData, "room"),
       capacity: Number(getString(formData, "capacity")),
       waitlistEnabled: getBoolean(formData, "waitlistEnabled"),
@@ -316,6 +327,7 @@ export async function createEventTicketClassAction(
   }
 
   try {
+    const timezone = await getEventTimezone(eventId);
     const type = getString(formData, "type") as "FREE" | "PAID" | "VIP";
     const priceRaw = getString(formData, "price");
 
@@ -324,8 +336,8 @@ export async function createEventTicketClassAction(
       type,
       price: priceRaw ? Number(priceRaw) : type === "FREE" ? 0 : Number.NaN,
       currency: getString(formData, "currency"),
-      salesStartAt: new Date(getString(formData, "salesStartAt")),
-      salesEndAt: new Date(getString(formData, "salesEndAt")),
+      salesStartAt: parseDateTimeInTimezone(getString(formData, "salesStartAt"), timezone),
+      salesEndAt: parseDateTimeInTimezone(getString(formData, "salesEndAt"), timezone),
       capacity: Number(getString(formData, "capacity")),
       perOrderLimit: Number(getString(formData, "perOrderLimit")),
       hidden: getBoolean(formData, "hidden"),

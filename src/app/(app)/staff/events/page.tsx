@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { prisma } from "@/core/db/prisma";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { requireDashboardSnapshot } from "@/app/(app)/_lib/access";
 
 const PAGE_SIZE = 15;
@@ -138,8 +139,10 @@ export default async function StaffEventsPage({ searchParams }: StaffEventsPageP
                   </td>
                   <td className="py-3 pr-4 text-gray-500">{event.status}</td>
                   <td className="py-3 pr-4 text-gray-500">
-                    <p>{event.startAt.toLocaleString()}</p>
-                    <p className="mt-1 text-xs">to {event.endAt.toLocaleString()}</p>
+                    <p>{formatDateTimeInTimezone(event.startAt, event.timezone)}</p>
+                    <p className="mt-1 text-xs">
+                      to {formatDateTimeInTimezone(event.endAt, event.timezone)}
+                    </p>
                     <p className="mt-1 text-xs">{event.timezone}</p>
                   </td>
                   <td className="py-3 pr-4 text-gray-500">

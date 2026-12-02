@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { OrganizerDashboardCharts } from "@/components/organizer/analytics/organizer-dashboard-charts";
 import { prisma } from "@/core/db/prisma";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { getEventsOverviewSnapshot } from "@/domains/events/service";
 import { listMyNotifications } from "@/domains/notifications/service";
 
@@ -295,7 +296,8 @@ export default async function OrganizerDashboardPage() {
                         <p className="font-bold text-gray-900">{event.title}</p>
                         <p className="mt-1.5 flex items-center gap-2 text-xs font-medium text-gray-500">
                           <span className="flex h-2 w-2 rounded-full bg-orange-500"></span>
-                          {event.startAt.toLocaleString()} • Status: <span className="lowercase">{event.status}</span>
+                          {formatDateTimeInTimezone(event.startAt, event.timezone)} • Status:{" "}
+                          <span className="lowercase">{event.status}</span>
                         </p>
                       </div>
                       <div className="flex items-center gap-3">

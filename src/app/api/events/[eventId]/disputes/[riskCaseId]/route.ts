@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toTicketingErrorResponse } from "@/domains/ticketing/errors";
 import { updatePaymentDisputeWorkflow } from "@/domains/payments/service";
 import type { UpdatePaymentDisputeWorkflowInput } from "@/domains/payments/types";
@@ -10,7 +11,7 @@ export async function PATCH(
 ) {
   try {
     const { eventId, riskCaseId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const dispute = await updatePaymentDisputeWorkflow(
       eventId,

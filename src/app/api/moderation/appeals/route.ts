@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toModerationErrorResponse } from "@/domains/moderation/errors";
 import {
   createModerationAppeal,
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
     const result = await createModerationAppeal(body);
 
     return Response.json(

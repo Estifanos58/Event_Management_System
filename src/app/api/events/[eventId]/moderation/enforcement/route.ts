@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { applyModerationEnforcement } from "@/domains/moderation/service";
 import { toModerationErrorResponse } from "@/domains/moderation/errors";
 
@@ -7,7 +8,7 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const result = await applyModerationEnforcement(eventId, body);
 

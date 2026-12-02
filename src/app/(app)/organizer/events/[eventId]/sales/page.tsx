@@ -6,6 +6,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { prisma } from "@/core/db/prisma";
+import { formatEventScheduleRange } from "@/core/time/timezone";
 import { setEventTicketSalesPausedFormAction } from "@/domains/events/actions";
 import { getEventDetailSnapshot } from "@/domains/events/service";
 
@@ -186,7 +187,11 @@ export default async function OrganizerEventSalesPage({ params }: OrganizerEvent
                 >
                   <p className="font-medium text-gray-900">{ticketClass.name}</p>
                   <p className="mt-1 text-gray-500">
-                    {ticketClass.salesStartAt.toLocaleString()} to {ticketClass.salesEndAt.toLocaleString()}
+                    {formatEventScheduleRange(
+                      ticketClass.salesStartAt,
+                      ticketClass.salesEndAt,
+                      event.timezone,
+                    )}
                   </p>
                   <p className="mt-1 text-gray-500">
                     Capacity {ticketClass.capacity} | Per-order {ticketClass.perOrderLimit}

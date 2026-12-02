@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import {
   getMyNotificationPreferences,
   updateMyNotificationPreferences,
@@ -18,7 +19,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
     const preferences = await updateMyNotificationPreferences(body);
 
     return Response.json({

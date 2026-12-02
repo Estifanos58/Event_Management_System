@@ -2,6 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDateTimeInTimezone, formatDateTimeLocalInTimezone } from "@/core/time/timezone";
 import { createEventTicketClassFormAction } from "@/domains/events/actions";
 import { getEventDetailSnapshot } from "@/domains/events/service";
 
@@ -11,9 +12,8 @@ type OrganizerEventTicketsPageProps = {
   }>;
 };
 
-function toDateTimeLocal(date: Date) {
-  const timezoneOffsetMs = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - timezoneOffsetMs).toISOString().slice(0, 16);
+function toDateTimeLocal(date: Date, timezone: string) {
+  return formatDateTimeLocalInTimezone(date, timezone);
 }
 
 export default async function OrganizerEventTicketsPage({
@@ -75,8 +75,10 @@ export default async function OrganizerEventTicketsPage({
                         {ticketClass.price} {ticketClass.currency}
                       </td>
                       <td className="py-3 pr-4 text-gray-500">
-                        <p>{ticketClass.salesStartAt.toLocaleString()}</p>
-                        <p className="mt-1 text-xs">to {ticketClass.salesEndAt.toLocaleString()}</p>
+                        <p>{formatDateTimeInTimezone(ticketClass.salesStartAt, event.timezone)}</p>
+                        <p className="mt-1 text-xs">
+                          to {formatDateTimeInTimezone(ticketClass.salesEndAt, event.timezone)}
+                        </p>
                       </td>
                       <td className="py-3 pr-4 text-gray-500">
                         <p>{ticketClass.capacity}</p>
@@ -151,7 +153,7 @@ export default async function OrganizerEventTicketsPage({
                   className="mt-1"
                   name="salesStartAt"
                   type="datetime-local"
-                  defaultValue={toDateTimeLocal(event.startAt)}
+                  defaultValue={toDateTimeLocal(event.startAt, event.timezone)}
                   required
                 />
               </label>
@@ -162,7 +164,7 @@ export default async function OrganizerEventTicketsPage({
                   className="mt-1"
                   name="salesEndAt"
                   type="datetime-local"
-                  defaultValue={toDateTimeLocal(event.endAt)}
+                  defaultValue={toDateTimeLocal(event.endAt, event.timezone)}
                   required
                 />
               </label>

@@ -67,6 +67,13 @@ export function createWsAuthToken(input: CreateWsAuthTokenInput) {
   };
 }
 
+export function isWsAuthClaimsExpired(
+  claims: Pick<WsAuthClaims, "exp">,
+  nowEpochSeconds = Math.floor(Date.now() / 1000),
+): boolean {
+  return claims.exp <= nowEpochSeconds;
+}
+
 export function verifyWsAuthToken(token: string): WsAuthClaims {
   const [encodedPayload, encodedSignature] = token.split(".");
 
@@ -95,9 +102,8 @@ export function verifyWsAuthToken(token: string): WsAuthClaims {
   }
 
   const claims = wsAuthTokenSchema.parse(decodedPayload);
-  const nowEpoch = Math.floor(Date.now() / 1000);
 
-  if (claims.exp <= nowEpoch) {
+  if (isWsAuthClaimsExpired(claims)) {
     throw new Error("Token expired.");
   }
 

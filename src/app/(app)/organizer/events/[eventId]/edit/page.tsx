@@ -2,7 +2,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDateTimeLocalInTimezone } from "@/core/time/timezone";
 import { updateEventBasicsFormAction } from "@/domains/events/actions";
+import { EVENT_CATEGORIES } from "@/domains/events/categories";
 import { getEventDetailSnapshot } from "@/domains/events/service";
 
 type OrganizerEditEventPageProps = {
@@ -11,9 +13,8 @@ type OrganizerEditEventPageProps = {
   }>;
 };
 
-function toDateTimeLocal(date: Date) {
-  const timezoneOffsetMs = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - timezoneOffsetMs).toISOString().slice(0, 16);
+function toDateTimeLocal(date: Date, timezone: string) {
+  return formatDateTimeLocalInTimezone(date, timezone);
 }
 
 function toGalleryTextareaValue(value: unknown) {
@@ -102,6 +103,22 @@ export default async function OrganizerEditEventPage({ params }: OrganizerEditEv
           </label>
 
           <label className="text-sm font-medium text-gray-900">
+            Category
+            <Select className="mt-1" name="category" defaultValue={event.category ?? ""}>
+              <option value="">Uncategorized</option>
+              {EVENT_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+              {event.category &&
+              !EVENT_CATEGORIES.includes(event.category as (typeof EVENT_CATEGORIES)[number]) ? (
+                <option value={event.category}>{event.category}</option>
+              ) : null}
+            </Select>
+          </label>
+
+          <label className="text-sm font-medium text-gray-900">
             Visibility
             <Select className="mt-1" name="visibility" defaultValue={event.visibility}>
               <option value="PUBLIC">PUBLIC</option>
@@ -154,7 +171,7 @@ export default async function OrganizerEditEventPage({ params }: OrganizerEditEv
               className="mt-1"
               name="startAt"
               type="datetime-local"
-              defaultValue={toDateTimeLocal(event.startAt)}
+              defaultValue={toDateTimeLocal(event.startAt, event.timezone)}
               required
             />
           </label>
@@ -165,7 +182,7 @@ export default async function OrganizerEditEventPage({ params }: OrganizerEditEv
               className="mt-1"
               name="endAt"
               type="datetime-local"
-              defaultValue={toDateTimeLocal(event.endAt)}
+              defaultValue={toDateTimeLocal(event.endAt, event.timezone)}
               required
             />
           </label>
@@ -176,7 +193,7 @@ export default async function OrganizerEditEventPage({ params }: OrganizerEditEv
               className="mt-1"
               name="publishAt"
               type="datetime-local"
-              defaultValue={event.publishAt ? toDateTimeLocal(event.publishAt) : ""}
+              defaultValue={event.publishAt ? toDateTimeLocal(event.publishAt, event.timezone) : ""}
             />
           </label>
 

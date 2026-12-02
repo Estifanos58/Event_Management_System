@@ -14,12 +14,17 @@ type ChapaFetchInit = RequestInit & {
 };
 
 async function chapaFetch<T>(path: string, init: ChapaFetchInit): Promise<T> {
+  const secretKey = process.env.CHAPA_SECRET_KEY?.trim() ?? env.CHAPA_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("CHAPA_SECRET_KEY is not configured.");
+  }
+
   const { useFormUrlEncoded, ...requestInit } = init;
 
   const response = await fetch(`${env.CHAPA_BASE_URL}${path}`, {
     ...requestInit,
     headers: {
-      Authorization: `Bearer ${env.CHAPA_SECRET_KEY}`,
+      Authorization: `Bearer ${secretKey}`,
       "Content-Type": useFormUrlEncoded
         ? "application/x-www-form-urlencoded"
         : "application/json",

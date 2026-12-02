@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { prisma } from "@/core/db/prisma";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { requireDashboardSnapshot } from "../../_lib/access";
 
 const INLINE_QR_PREVIEW_LIMIT = 12;
@@ -65,6 +66,7 @@ export default async function AttendeeTicketsPage({ searchParams }: AttendeeTick
           id: true,
           title: true,
           startAt: true,
+          timezone: true,
         },
       },
       ticketClass: {
@@ -145,7 +147,9 @@ export default async function AttendeeTicketsPage({ searchParams }: AttendeeTick
                 <Card key={ticket.id}>
                   <CardHeader>
                     <CardTitle className="text-base">{ticket.event.title}</CardTitle>
-                    <CardDescription>{ticket.event.startAt.toLocaleString()}</CardDescription>
+                    <CardDescription>
+                      {formatDateTimeInTimezone(ticket.event.startAt, ticket.event.timezone)}
+                    </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3 text-sm text-gray-500">
                     {qrPreviewByTicketId.get(ticket.id) ? (

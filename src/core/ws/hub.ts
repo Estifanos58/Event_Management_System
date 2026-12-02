@@ -43,7 +43,11 @@ export function removeSocket(socket: WebSocket) {
   }
 }
 
-export function publishToChannel(channel: string, event: WsEnvelope) {
+export function publishToChannel(
+  channel: string,
+  event: WsEnvelope,
+  shouldDeliver?: (socket: WebSocket) => boolean,
+) {
   const sockets = channelSubscriptions.get(channel);
   if (!sockets || sockets.size === 0) {
     return;
@@ -51,7 +55,11 @@ export function publishToChannel(channel: string, event: WsEnvelope) {
 
   const payload = JSON.stringify(event);
 
-  for (const socket of sockets) {
+  for (const socket of Array.from(sockets)) {
+    if (shouldDeliver && !shouldDeliver(socket)) {
+      continue;
+    }
+
     if (socket.readyState === socket.OPEN) {
       socket.send(payload);
     }

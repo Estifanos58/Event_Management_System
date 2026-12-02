@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toIntegrationErrorResponse } from "@/domains/integrations/errors";
 import {
   listSupportedWebhookEventTopics,
@@ -34,7 +35,7 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const result = await publishWebhookEvent(eventId, body);
 

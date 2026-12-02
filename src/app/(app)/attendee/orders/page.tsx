@@ -1,6 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { prisma } from "@/core/db/prisma";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { getMyOrderPaymentStatus } from "@/domains/ticketing/service";
 import { requireDashboardSnapshot } from "../../_lib/access";
 
@@ -193,7 +194,7 @@ export default async function AttendeeOrdersPage({ searchParams }: AttendeeOrder
                           <td className="py-3 pr-4 text-gray-500">
                             <p className="font-medium text-gray-900">{order.event.title}</p>
                             <p className="mt-1 text-xs">
-                              {order.event.startAt.toLocaleString()} - {order.event.timezone}
+                              {formatDateTimeInTimezone(order.event.startAt, order.event.timezone)} - {order.event.timezone}
                             </p>
                           </td>
                           <td className="py-3 pr-4 text-gray-500">

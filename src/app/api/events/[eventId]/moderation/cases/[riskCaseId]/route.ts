@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toModerationErrorResponse } from "@/domains/moderation/errors";
 import { transitionModerationCase } from "@/domains/moderation/service";
 
@@ -9,7 +10,7 @@ export async function PATCH(
 ) {
   try {
     const { eventId, riskCaseId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const riskCase = await transitionModerationCase(eventId, riskCaseId, body);
 

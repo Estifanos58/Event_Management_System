@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toIntegrationErrorResponse } from "@/domains/integrations/errors";
 import { replayWebhookEvents } from "@/domains/integrations/service";
 
@@ -7,7 +8,7 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const replay = await replayWebhookEvents(eventId, body);
 

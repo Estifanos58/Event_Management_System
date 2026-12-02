@@ -81,6 +81,7 @@ export type EventDuplicateMode = (typeof EVENT_DUPLICATE_MODES)[number];
 export type EventDraftInput = {
   title: string;
   description?: string;
+  category?: string;
   coverImageUrl?: string;
   galleryImages?: Prisma.InputJsonValue;
   visibility: EventVisibility;
@@ -106,6 +107,7 @@ export type EventDraftInput = {
 export type EventBasicsInput = {
   title: string;
   description?: string;
+  category?: string;
   coverImageUrl?: string;
   galleryImages?: Prisma.InputJsonValue;
   visibility: EventVisibility;
@@ -190,6 +192,7 @@ export type EventListItem = {
   id: string;
   title: string;
   slug: string | null;
+  category: string | null;
   coverImageUrl: string | null;
   galleryImages: Prisma.JsonValue | null;
   status: EventStatus;

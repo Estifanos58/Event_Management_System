@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { subDays } from "../utils/dates";
 import { ids } from "../utils/ids";
@@ -24,12 +25,14 @@ const GROUP_EMAIL_PREFIX: Record<SeedUserProfile["group"], string> = {
   ATTENDEE: "attendee",
 };
 
-const GROUP_PASSWORD_PREFIX: Record<SeedUserProfile["group"], string> = {
-  SUPER_ADMIN: "Admin",
-  ORGANIZER: "Organizer",
-  STAFF: "Staff",
-  ATTENDEE: "Attendee",
-};
+function resolveSeedPassword(): string {
+  const configured = process.env.SEED_USER_PASSWORD?.trim();
+  if (configured) {
+    return configured;
+  }
+
+  return crypto.randomBytes(12).toString("base64url");
+}
 
 function buildProfile(
   index: number,
@@ -43,7 +46,7 @@ function buildProfile(
     id: ids.user(index),
     name,
     email: `${emailPrefix}.${sequence}@event-demo.local`,
-    password: `${GROUP_PASSWORD_PREFIX[group]}#2026-${sequence}`,
+    password: resolveSeedPassword(),
     group,
   };
 }

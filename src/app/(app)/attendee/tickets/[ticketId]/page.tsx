@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { TicketActions } from "@/components/attendee/ticket-actions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { decodeTicketQrPayload } from "@/domains/checkin/qr-payload";
 import { requireDashboardSnapshot } from "../../../_lib/access";
 
@@ -122,7 +123,9 @@ export default async function AttendeeTicketDetailPage({ params }: AttendeeTicke
           </article>
           <article className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
             <p className="text-xs uppercase tracking-[0.12em] text-gray-500">Event Time</p>
-            <p className="mt-1 font-medium text-gray-900">{ticket.event.startAt.toLocaleString()}</p>
+            <p className="mt-1 font-medium text-gray-900">
+              {formatDateTimeInTimezone(ticket.event.startAt, ticket.event.timezone)}
+            </p>
             <p className="mt-1 text-xs text-gray-500">{ticket.event.timezone}</p>
           </article>
           <article className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
@@ -201,7 +204,9 @@ export default async function AttendeeTicketDetailPage({ params }: AttendeeTicke
                     <p className="font-medium text-gray-900">
                       {entry.status} at {entry.gate.name}
                     </p>
-                    <p className="mt-1">{entry.scannedAt.toLocaleString()}</p>
+                    <p className="mt-1">
+                      {formatDateTimeInTimezone(entry.scannedAt, ticket.event.timezone)}
+                    </p>
                     {entry.reason ? <p className="mt-1 text-xs">Reason: {entry.reason}</p> : null}
                   </li>
                 ))}

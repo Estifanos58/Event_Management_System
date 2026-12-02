@@ -1,6 +1,7 @@
 import { NotificationChannel, NotificationType, type Prisma } from "@prisma/client";
 import { sendEmail } from "@/core/email/sender";
 import { renderNotificationEmailTemplate } from "@/core/email/templates";
+import { env } from "@/core/env";
 
 type NotificationDispatchInput = {
   type: NotificationType;
@@ -38,6 +39,45 @@ function resolveRecipientAddress(
   return normalizeOptionalText(input.recipientAddress);
 }
 
+async function dispatchWebhookProvider(input: {
+  url: string;
+  authToken?: string;
+  provider: string;
+  successCode: string;
+  payload: Record<string, unknown>;
+  resolvedRecipientAddress?: string;
+}): Promise<NotificationDispatchResult> {
+  const response = await fetch(input.url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(input.authToken ? { Authorization: `Bearer ${input.authToken}` } : {}),
+    },
+    body: JSON.stringify(input.payload),
+    signal: AbortSignal.timeout(10_000),
+  });
+
+  const bodyText = (await response.text()).slice(0, 500).trim();
+
+  if (!response.ok) {
+    return {
+      success: false,
+      provider: input.provider,
+      responseCode: `HTTP_${response.status}`,
+      responseMessage: bodyText || `Provider returned HTTP ${response.status}.`,
+      resolvedRecipientAddress: input.resolvedRecipientAddress,
+    };
+  }
+
+  return {
+    success: true,
+    provider: input.provider,
+    responseCode: input.successCode,
+    responseMessage: bodyText || "Dispatched to configured webhook provider.",
+    resolvedRecipientAddress: input.resolvedRecipientAddress,
+  };
+}
+
 export async function dispatchNotificationChannel(
   channel: NotificationChannel,
   input: NotificationDispatchInput,
@@ -48,20 +88,42 @@ export async function dispatchNotificationChannel(
     return {
       success: true,
       provider: "INTERNAL_IN_APP",
-      responseCode: "IN_APP_QUEUED",
+      responseCode: "IN_APP_STORED",
       responseMessage: "In-app notification stored.",
       resolvedRecipientAddress,
     };
   }
 
   if (channel === NotificationChannel.PUSH) {
-    return {
-      success: true,
-      provider: "INTERNAL_PUSH",
-      responseCode: "PUSH_QUEUED",
-      responseMessage: "Push notification queued.",
+    const pushWebhookUrl = normalizeOptionalText(env.PUSH_WEBHOOK_URL);
+
+    if (!pushWebhookUrl) {
+      return {
+        success: false,
+        provider: "UNCONFIGURED_PUSH",
+        responseCode: "PROVIDER_NOT_CONFIGURED",
+        responseMessage:
+          "Push notification delivery failed: no push provider (PUSH_WEBHOOK_URL) is configured.",
+        resolvedRecipientAddress,
+      };
+    }
+
+    return dispatchWebhookProvider({
+      url: pushWebhookUrl,
+      authToken: normalizeOptionalText(env.PUSH_WEBHOOK_AUTH_TOKEN),
+      provider: "PUSH_WEBHOOK",
+      successCode: "PUSH_DELIVERED",
       resolvedRecipientAddress,
-    };
+      payload: {
+        channel: NotificationChannel.PUSH,
+        type: input.type,
+        userId: input.user.id,
+        recipientAddress: resolvedRecipientAddress,
+        title: input.subject,
+        body: input.content,
+        metadata: input.metadata,
+      },
+    });
   }
 
   if (channel === NotificationChannel.EMAIL) {
@@ -98,20 +160,43 @@ export async function dispatchNotificationChannel(
     };
   }
 
+  // SMS channel
+  const smsWebhookUrl = normalizeOptionalText(env.SMS_WEBHOOK_URL);
+
   if (!resolvedRecipientAddress) {
     return {
       success: false,
-      provider: "INTERNAL_SMS",
+      provider: smsWebhookUrl ? "SMS_WEBHOOK" : "UNCONFIGURED_SMS",
       responseCode: "SMS_ADDRESS_MISSING",
       responseMessage: "Recipient phone number is unavailable.",
     };
   }
 
-  return {
-    success: true,
-    provider: "INTERNAL_SMS",
-    responseCode: "SMS_QUEUED",
-    responseMessage: "SMS notification queued.",
+  if (!smsWebhookUrl) {
+    return {
+      success: false,
+      provider: "UNCONFIGURED_SMS",
+      responseCode: "PROVIDER_NOT_CONFIGURED",
+      responseMessage:
+        "SMS delivery failed: no SMS provider (SMS_WEBHOOK_URL) is configured.",
+      resolvedRecipientAddress,
+    };
+  }
+
+  return dispatchWebhookProvider({
+    url: smsWebhookUrl,
+    authToken: normalizeOptionalText(env.SMS_WEBHOOK_AUTH_TOKEN),
+    provider: "SMS_WEBHOOK",
+    successCode: "SMS_DELIVERED",
     resolvedRecipientAddress,
-  };
+    payload: {
+      channel: NotificationChannel.SMS,
+      type: input.type,
+      userId: input.user.id,
+      to: resolvedRecipientAddress,
+      subject: input.subject,
+      message: input.content,
+      metadata: input.metadata,
+    },
+  });
 }

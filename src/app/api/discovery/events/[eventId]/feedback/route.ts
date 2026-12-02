@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toDiscoveryErrorResponse } from "@/domains/discovery/errors";
 import {
   deleteMyEventFeedback,
@@ -31,7 +32,7 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const result = await submitEventFeedback(eventId, body);
 

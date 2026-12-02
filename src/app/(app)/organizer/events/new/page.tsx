@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { createEventDraftAction } from "@/domains/events/actions";
+import { EVENT_CATEGORIES } from "@/domains/events/categories";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -49,6 +50,18 @@ export default function OrganizerCreateEventPage() {
                 rows={4}
                 placeholder="https://images.unsplash.com/...\nhttps://images.unsplash.com/..."
               />
+            </label>
+
+            <label className="text-sm font-medium text-gray-900">
+              Category
+              <Select className="mt-1" name="category" defaultValue="">
+                <option value="">Uncategorized</option>
+                {EVENT_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </Select>
             </label>
 
             <label className="text-sm font-medium text-gray-900">

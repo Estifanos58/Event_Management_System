@@ -17,8 +17,14 @@ function normalizeSignature(input: string) {
 export function verifyChapaPayloadSignature(input: {
   rawBody: string;
   signature: string | null | undefined;
+  secretOverride?: string;
 }) {
-  if (!input.signature) {
+  const secret =
+    input.secretOverride?.trim() ??
+    process.env.CHAPA_WEBHOOK_SECRET?.trim() ??
+    env.CHAPA_WEBHOOK_SECRET;
+
+  if (!secret || !input.signature) {
     return false;
   }
 
@@ -29,7 +35,7 @@ export function verifyChapaPayloadSignature(input: {
   }
 
   const expectedSignature = crypto
-    .createHmac("sha256", env.CHAPA_WEBHOOK_SECRET)
+    .createHmac("sha256", secret)
     .update(input.rawBody)
     .digest("hex");
 

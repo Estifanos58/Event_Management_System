@@ -3,19 +3,14 @@ import { notFound } from "next/navigation";
 import { Calendar, Clock3, MapPin, Star, Wifi } from "lucide-react";
 import { EventFeedbackPanel } from "@/components/attendee/event-feedback-panel";
 import { ReportTargetButton } from "@/components/moderation/report-target-button";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { getDiscoverableEventDetail } from "@/domains/discovery/service";
 
 const FALLBACK_EVENT_COVER =
   "https://images.unsplash.com/photo-1511578314322-379afb476865?w=1200&auto=format&fit=crop&q=70";
 
-function formatDateTime(dateIso: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(dateIso));
+function formatDateTime(dateIso: string, timezone: string) {
+  return formatDateTimeInTimezone(dateIso, timezone);
 }
 
 function formatMoney(amount: number, currency: string) {
@@ -56,11 +51,12 @@ export default async function DiscoverEventDetailPage({
         <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-6 text-white">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-orange-200">
+            {detail.category ? `${detail.category} / ` : ""}
             {detail.venueMode} / {detail.organizer.region}
           </p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight">{detail.title}</h1>
           <p className="mt-2 text-sm text-white/85">
-            {detail.organizer.name} · {formatDateTime(detail.startAt)}
+            {detail.organizer.name} · {formatDateTime(detail.startAt, detail.timezone)}
           </p>
         </div>
       </section>
@@ -75,14 +71,14 @@ export default async function DiscoverEventDetailPage({
               <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">
                 <Calendar className="h-4 w-4" /> Starts
               </p>
-              <p className="mt-1 text-sm font-medium text-gray-900">{formatDateTime(detail.startAt)}</p>
+              <p className="mt-1 text-sm font-medium text-gray-900">{formatDateTime(detail.startAt, detail.timezone)}</p>
             </div>
 
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
               <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">
                 <Clock3 className="h-4 w-4" /> Ends
               </p>
-              <p className="mt-1 text-sm font-medium text-gray-900">{formatDateTime(detail.endAt)}</p>
+              <p className="mt-1 text-sm font-medium text-gray-900">{formatDateTime(detail.endAt, detail.timezone)}</p>
             </div>
 
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
@@ -188,7 +184,7 @@ export default async function DiscoverEventDetailPage({
               <article key={session.id} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
                 <p className="text-sm font-semibold text-gray-900">{session.title}</p>
                 <p className="mt-1 text-xs text-gray-500">
-                  {formatDateTime(session.startAt)} - {formatDateTime(session.endAt)}
+                  {formatDateTime(session.startAt, detail.timezone)} - {formatDateTime(session.endAt, detail.timezone)}
                 </p>
                 <p className="mt-1 text-xs text-gray-500">
                   Room: {session.room ?? "Main stage / TBA"}
@@ -237,7 +233,7 @@ export default async function DiscoverEventDetailPage({
                 </div>
                 <p className="mt-1 text-xs text-gray-500">Capacity: {ticketClass.capacity}</p>
                 <p className="mt-1 text-xs text-gray-500">
-                  Sales window: {formatDateTime(ticketClass.salesStartAt)} - {formatDateTime(ticketClass.salesEndAt)}
+                  Sales window: {formatDateTime(ticketClass.salesStartAt, detail.timezone)} - {formatDateTime(ticketClass.salesEndAt, detail.timezone)}
                 </p>
               </li>
             ))

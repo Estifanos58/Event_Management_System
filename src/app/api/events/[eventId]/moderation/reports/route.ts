@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import { toModerationErrorResponse } from "@/domains/moderation/errors";
 import { listAbuseReports, submitAbuseReport } from "@/domains/moderation/service";
 
@@ -30,7 +31,7 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
 
     const result = await submitAbuseReport(eventId, body);
 

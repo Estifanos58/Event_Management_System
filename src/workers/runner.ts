@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import { runComplianceMaintenance } from "../domains/compliance/service";
 import { env } from "../core/env";
+import { acquireDistributedLock, releaseDistributedLock } from "../core/redis/client";
 import { runIntegrationsMaintenance } from "../domains/integrations/service";
 import { runNotificationsMaintenance } from "../domains/notifications/service";
 import { reconcilePendingRefunds } from "../domains/payments/service";
@@ -12,10 +13,12 @@ import { withObservabilityContext } from "../core/observability/context";
 import { withTraceSpan } from "../core/observability/tracing";
 
 logInfo("worker.bootstrap.complete", {
-  redisUrl: env.REDIS_URL,
+  redisConfigured: Boolean(env.REDIS_URL),
 });
 
 let tickInProgress = false;
+const WORKER_TICK_LOCK_KEY = "events:worker:tick:lock";
+const WORKER_TICK_LOCK_TTL_MS = 55_000;
 
 async function runWorkerTick() {
   if (tickInProgress) {
@@ -28,8 +31,21 @@ async function runWorkerTick() {
   tickInProgress = true;
   const heartbeatAt = new Date().toISOString();
   const correlationId = `worker-${heartbeatAt}`;
+  let distributedLockToken: string | null = null;
 
   try {
+    distributedLockToken = await acquireDistributedLock(
+      WORKER_TICK_LOCK_KEY,
+      WORKER_TICK_LOCK_TTL_MS,
+    );
+
+    if (!distributedLockToken) {
+      logInfo("worker.tick.skipped", {
+        reason: "distributed_lock_held_by_another_worker",
+      });
+      return;
+    }
+
     await withObservabilityContext(
       {
         correlationId,
@@ -112,6 +128,9 @@ async function runWorkerTick() {
       },
     );
   } finally {
+    if (distributedLockToken) {
+      await releaseDistributedLock(WORKER_TICK_LOCK_KEY, distributedLockToken).catch(() => undefined);
+    }
     tickInProgress = false;
   }
 }

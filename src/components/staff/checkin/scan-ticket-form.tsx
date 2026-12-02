@@ -85,29 +85,6 @@ export function ScanTicketForm({ gates, disabled = false, onSubmit }: ScanTicket
     }
   }, []);
 
-  const scanVideoFrame = useCallback(async () => {
-    if (!videoRef.current || !detectorRef.current || !cameraEnabled) {
-      return;
-    }
-
-    try {
-      const detections = await detectorRef.current.detect(videoRef.current);
-      const first = detections.find(
-        (item) => typeof item.rawValue === "string" && item.rawValue.trim().length > 0,
-      );
-
-      if (first?.rawValue) {
-        setQrToken(first.rawValue.trim());
-      }
-    } catch {
-      // Continue scanning even if a frame fails to decode.
-    }
-
-    rafIdRef.current = window.requestAnimationFrame(() => {
-      void scanVideoFrame();
-    });
-  }, [cameraEnabled]);
-
   useEffect(() => {
     if (!cameraEnabled || !cameraSupported) {
       stopCamera();
@@ -115,6 +92,31 @@ export function ScanTicketForm({ gates, disabled = false, onSubmit }: ScanTicket
     }
 
     let isDisposed = false;
+
+    async function scanVideoFrame() {
+      if (isDisposed || !videoRef.current || !detectorRef.current) {
+        return;
+      }
+
+      try {
+        const detections = await detectorRef.current.detect(videoRef.current);
+        const first = detections.find(
+          (item) => typeof item.rawValue === "string" && item.rawValue.trim().length > 0,
+        );
+
+        if (first?.rawValue) {
+          setQrToken(first.rawValue.trim());
+        }
+      } catch {
+        // Continue scanning even if a frame fails to decode.
+      }
+
+      if (!isDisposed) {
+        rafIdRef.current = window.requestAnimationFrame(() => {
+          void scanVideoFrame();
+        });
+      }
+    }
 
     async function startCamera() {
       try {
@@ -168,7 +170,7 @@ export function ScanTicketForm({ gates, disabled = false, onSubmit }: ScanTicket
       isDisposed = true;
       stopCamera();
     };
-  }, [cameraEnabled, cameraSupported, scanVideoFrame, stopCamera]);
+  }, [cameraEnabled, cameraSupported, stopCamera]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

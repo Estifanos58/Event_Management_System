@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/core/http/request";
 import {
   listMyDataDeletionRequests,
   requestMyDataDeletion,
@@ -18,7 +19,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await readJsonBody(request);
     const deletionRequest = await requestMyDataDeletion(body);
 
     return Response.json(

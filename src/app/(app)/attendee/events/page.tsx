@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { DiscoverySort } from "@/domains/discovery/types";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { listDiscoverableEvents } from "@/domains/discovery/service";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -118,9 +119,13 @@ export default async function AttendeeEventsPage({ searchParams }: AttendeeEvent
                 </div>
                 <div className="p-5">
                 <p className="text-xs uppercase tracking-[0.12em] text-gray-500">
+                  {item.category ? `${item.category} · ` : ""}
                   {item.venueMode} - {item.organizer.region}
                 </p>
                 <h2 className="mt-2 text-lg font-semibold text-gray-900">{item.title}</h2>
+                <p className="mt-1 text-xs font-medium text-orange-600">
+                  {formatDateTimeInTimezone(item.startAt, item.timezone)}
+                </p>
                 <p className="mt-2 text-sm text-gray-500">
                   {item.description ?? "No description available."}
                 </p>

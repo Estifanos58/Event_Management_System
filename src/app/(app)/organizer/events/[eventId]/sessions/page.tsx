@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { formatDateTimeInTimezone, formatDateTimeLocalInTimezone } from "@/core/time/timezone";
 import { createEventSessionFormAction } from "@/domains/events/actions";
 import { getEventDetailSnapshot } from "@/domains/events/service";
 
@@ -9,9 +10,8 @@ type OrganizerEventSessionsPageProps = {
   }>;
 };
 
-function toDateTimeLocal(date: Date) {
-  const timezoneOffsetMs = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - timezoneOffsetMs).toISOString().slice(0, 16);
+function toDateTimeLocal(date: Date, timezone: string) {
+  return formatDateTimeLocalInTimezone(date, timezone);
 }
 
 export default async function OrganizerEventSessionsPage({
@@ -62,8 +62,10 @@ export default async function OrganizerEventSessionsPage({
                     <tr key={session.id} className="border-b border-gray-200/60 align-top">
                       <td className="py-3 pr-4 font-medium text-gray-900">{session.title}</td>
                       <td className="py-3 pr-4 text-gray-500">
-                        <p>{session.startAt.toLocaleString()}</p>
-                        <p className="mt-1 text-xs">to {session.endAt.toLocaleString()}</p>
+                        <p>{formatDateTimeInTimezone(session.startAt, event.timezone)}</p>
+                        <p className="mt-1 text-xs">
+                          to {formatDateTimeInTimezone(session.endAt, event.timezone)}
+                        </p>
                       </td>
                       <td className="py-3 pr-4 text-gray-500">{session.room ?? "-"}</td>
                       <td className="py-3 pr-4 text-gray-500">
@@ -105,7 +107,7 @@ export default async function OrganizerEventSessionsPage({
                   className="mt-1"
                   name="startAt"
                   type="datetime-local"
-                  defaultValue={toDateTimeLocal(event.startAt)}
+                  defaultValue={toDateTimeLocal(event.startAt, event.timezone)}
                   required
                 />
               </label>
@@ -116,7 +118,7 @@ export default async function OrganizerEventSessionsPage({
                   className="mt-1"
                   name="endAt"
                   type="datetime-local"
-                  defaultValue={toDateTimeLocal(event.endAt)}
+                  defaultValue={toDateTimeLocal(event.endAt, event.timezone)}
                   required
                 />
               </label>

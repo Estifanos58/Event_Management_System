@@ -18,6 +18,7 @@ const PROTECTED_PREFIXES = [
   "/api/identity",
   "/api/organizations",
   "/api/ops",
+  "/api/moderation",
 ];
 
 function createCorrelationId() {
@@ -78,6 +79,18 @@ export async function proxy(request: NextRequest) {
   const hasSession = await hasActiveSession(request).catch(() => false);
 
   if (isProtectedPath(pathname) && !hasSession) {
+    if (pathname.startsWith("/api/")) {
+      return responseWithObservabilityHeaders(
+        NextResponse.json(
+          {
+            error: "Authentication is required.",
+            code: "UNAUTHORIZED",
+          },
+          { status: 401 },
+        ),
+      );
+    }
+
     return responseWithObservabilityHeaders(
       NextResponse.redirect(new URL("/login", request.url)),
     );
@@ -109,5 +122,7 @@ export const config = {
     "/api/events/:path*",
     "/api/identity/:path*",
     "/api/organizations/:path*",
+    "/api/ops/:path*",
+    "/api/moderation/:path*",
   ],
 };

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { getDiscoverableEventDetail } from "@/domains/discovery/service";
 import { getActiveReservationForUser, getMyEventTickets } from "@/domains/ticketing/service";
 
@@ -13,8 +14,8 @@ type AttendeeEventDetailPageProps = {
   }>;
 };
 
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString();
+function formatDateTime(value: string, timezone: string) {
+  return formatDateTimeInTimezone(value, timezone);
 }
 
 export default async function AttendeeEventDetailPage({ params }: AttendeeEventDetailPageProps) {
@@ -53,7 +54,7 @@ export default async function AttendeeEventDetailPage({ params }: AttendeeEventD
         <CardHeader>
           <CardTitle>Event Overview</CardTitle>
           <CardDescription>
-            {detail.organizer.name} - {detail.timezone} - {formatDateTime(detail.startAt)}
+            {detail.organizer.name} - {detail.timezone} - {formatDateTime(detail.startAt, detail.timezone)}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-gray-500">
@@ -125,7 +126,7 @@ export default async function AttendeeEventDetailPage({ params }: AttendeeEventD
                       {ticketClass.price.toFixed(2)} {ticketClass.currency} - capacity {ticketClass.capacity}
                     </p>
                     <p className="mt-1 text-xs text-gray-500">
-                      Sales window: {formatDateTime(ticketClass.salesStartAt)} to {formatDateTime(ticketClass.salesEndAt)}
+                      Sales window: {formatDateTime(ticketClass.salesStartAt, detail.timezone)} to {formatDateTime(ticketClass.salesEndAt, detail.timezone)}
                     </p>
                   </li>
                 ))}
@@ -148,7 +149,7 @@ export default async function AttendeeEventDetailPage({ params }: AttendeeEventD
                   <p>
                     Reservation ID: <span className="font-medium text-gray-900">{reservation.id}</span>
                   </p>
-                  <p>Expires at: {reservation.expiresAt.toLocaleString()}</p>
+                  <p>Expires at: {formatDateTimeInTimezone(reservation.expiresAt, detail.timezone)}</p>
                   <ul className="space-y-2 pt-1">
                     {reservation.items.map((item) => {
                       const ticketClass = ticketClassById.get(item.ticketClassId);

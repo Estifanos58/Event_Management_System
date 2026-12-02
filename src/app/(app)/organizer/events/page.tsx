@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Select } from "@/components/ui/select";
 import { prisma } from "@/core/db/prisma";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { getEventsOverviewSnapshot } from "@/domains/events/service";
 
 const PAGE_SIZE = 20;
@@ -250,8 +251,10 @@ export default async function OrganizerEventsPage({ searchParams }: OrganizerEve
                         </p>
                       </td>
                       <td className="py-3 pr-4 text-gray-500">
-                        <p>{event.startAt.toLocaleString()}</p>
-                        <p className="mt-1 text-xs">to {event.endAt.toLocaleString()}</p>
+                        <p>{formatDateTimeInTimezone(event.startAt, event.timezone)}</p>
+                        <p className="mt-1 text-xs">
+                          to {formatDateTimeInTimezone(event.endAt, event.timezone)}
+                        </p>
                         <p className="mt-1 text-xs">{event.timezone}</p>
                       </td>
                       <td className="py-3 pr-4 text-gray-500">

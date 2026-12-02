@@ -3,9 +3,14 @@ import "dotenv/config";
 import { createServer } from "node:http";
 import { env } from "../env";
 import { createRedisPubSubPair } from "../redis/client";
-import { verifyWsAuthToken, type WsAuthClaims } from "./auth";
+import {
+  isWsAuthClaimsExpired,
+  verifyWsAuthToken,
+  type WsAuthClaims,
+} from "./auth";
 import {
   WS_BROADCAST_REDIS_CHANNEL,
+  WS_CHANNELS,
   WS_EVENTS,
   type WsBroadcastMessage,
   type WsEnvelope,
@@ -24,7 +29,23 @@ function isOriginAllowed(origin: string | undefined) {
   if (!origin) {
     return false;
   }
-  return origin === env.WS_ALLOWED_ORIGIN;
+
+  const allowedOrigins = env.WS_ALLOWED_ORIGIN.split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+  try {
+    const normalizedOrigin = new URL(origin).origin;
+    return allowedOrigins.some((allowed) => {
+      try {
+        return new URL(allowed).origin === normalizedOrigin;
+      } catch {
+        return allowed === origin;
+      }
+    });
+  } catch {
+    return allowedOrigins.includes(origin);
+  }
 }
 
 function toSystemErrorEnvelope(message: string): WsEnvelope<{ message: string }> {
@@ -67,7 +88,75 @@ function isWsBroadcastMessage(value: unknown): value is WsBroadcastMessage {
 }
 
 const socketClaims = new WeakMap<WebSocket, WsAuthClaims>();
+const socketExpiryTimers = new WeakMap<WebSocket, NodeJS.Timeout>();
 const redisPubSub = createRedisPubSubPair();
+
+function clearSocketExpiryTimer(socket: WebSocket) {
+  const existing = socketExpiryTimers.get(socket);
+  if (existing) {
+    clearTimeout(existing);
+    socketExpiryTimers.delete(socket);
+  }
+}
+
+function expireSocketSession(
+  socket: WebSocket,
+  reason = "WebSocket auth token expired.",
+) {
+  clearSocketExpiryTimer(socket);
+  socketClaims.delete(socket);
+  removeSocket(socket);
+
+  if (socket.readyState === socket.OPEN) {
+    socket.send(JSON.stringify(toSystemErrorEnvelope(reason)));
+    socket.close(1008, reason);
+  }
+}
+
+function scheduleSocketExpiration(socket: WebSocket, claims: WsAuthClaims) {
+  clearSocketExpiryTimer(socket);
+  const ttlMs = claims.exp * 1000 - Date.now();
+
+  if (ttlMs <= 0) {
+    expireSocketSession(socket);
+    return;
+  }
+
+  // Cap single setTimeout delay under Node.js 32-bit max (~24.8 days)
+  const delayMs = Math.min(ttlMs, 2_000_000_000);
+  const timer = setTimeout(() => {
+    if (isWsAuthClaimsExpired(claims)) {
+      expireSocketSession(socket);
+    } else {
+      scheduleSocketExpiration(socket, claims);
+    }
+  }, delayMs);
+  timer.unref?.();
+  socketExpiryTimers.set(socket, timer);
+}
+
+function getValidSocketClaims(socket: WebSocket): WsAuthClaims | null {
+  const claims = socketClaims.get(socket);
+  if (!claims) {
+    return null;
+  }
+
+  if (isWsAuthClaimsExpired(claims)) {
+    expireSocketSession(socket);
+    return null;
+  }
+
+  return claims;
+}
+
+function isSocketAuthorizedForChannel(socket: WebSocket, channel: string): boolean {
+  const claims = getValidSocketClaims(socket);
+  if (!claims) {
+    return false;
+  }
+
+  return canSubscribeToChannel(channel, claims);
+}
 
 async function bootstrapRedisSubscription() {
   try {
@@ -82,7 +171,9 @@ async function bootstrapRedisSubscription() {
           return;
         }
 
-        publishToChannel(parsed.channel, parsed.event);
+        publishToChannel(parsed.channel, parsed.event, (socket) =>
+          isSocketAuthorizedForChannel(socket, parsed.channel),
+        );
       } catch {
         console.warn("Failed to parse WebSocket broadcast message from Redis.");
       }
@@ -146,6 +237,7 @@ wss.on("connection", (socket, req) => {
         try {
           const claims = verifyWsAuthToken(token);
           socketClaims.set(socket, claims);
+          scheduleSocketExpiration(socket, claims);
 
           socket.send(
             JSON.stringify({
@@ -160,8 +252,11 @@ wss.on("connection", (socket, req) => {
             } satisfies WsEnvelope),
           );
         } catch {
+          clearSocketExpiryTimer(socket);
+          socketClaims.delete(socket);
+          removeSocket(socket);
           socket.send(
-            JSON.stringify(toSystemErrorEnvelope("WebSocket auth token is invalid.")),
+            JSON.stringify(toSystemErrorEnvelope("WebSocket auth token is invalid or expired.")),
           );
         }
 
@@ -169,6 +264,11 @@ wss.on("connection", (socket, req) => {
       }
 
       if (message.type === "ping") {
+        // Evict expired authenticated sockets on ping instead of extending silent stale sessions.
+        if (socketClaims.has(socket) && !getValidSocketClaims(socket)) {
+          return;
+        }
+
         const pongEnvelope: WsEnvelope = {
           type: WS_EVENTS.SYSTEM_PONG,
           payload: { timestamp: new Date().toISOString() },
@@ -178,13 +278,13 @@ wss.on("connection", (socket, req) => {
       }
 
       if (message.type === "subscribe" && message.channel) {
-        const claims = socketClaims.get(socket);
+        const claims = getValidSocketClaims(socket);
 
         if (!claims) {
           socket.send(
             JSON.stringify(
               toSystemErrorEnvelope(
-                "Authenticate first using an auth message before subscribing.",
+                "Authenticate first using a valid WebSocket auth token before subscribing.",
               ),
             ),
           );
@@ -217,15 +317,27 @@ wss.on("connection", (socket, req) => {
   });
 
   socket.on("close", () => {
+    clearSocketExpiryTimer(socket);
+    socketClaims.delete(socket);
     removeSocket(socket);
   });
 });
 
 const heartbeatInterval = setInterval(() => {
-  publishToChannel("system", {
-    type: WS_EVENTS.SYSTEM_PONG,
-    payload: { timestamp: new Date().toISOString() },
-  });
+  for (const client of wss.clients) {
+    if (socketClaims.has(client)) {
+      getValidSocketClaims(client);
+    }
+  }
+
+  publishToChannel(
+    WS_CHANNELS.SYSTEM,
+    {
+      type: WS_EVENTS.SYSTEM_PONG,
+      payload: { timestamp: new Date().toISOString() },
+    },
+    (socket) => isSocketAuthorizedForChannel(socket, WS_CHANNELS.SYSTEM),
+  );
 }, 30_000);
 
 server.listen(env.WS_PORT, () => {

@@ -1,12 +1,66 @@
+import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
+import Redis from "ioredis";
 
-// MOCKED — in-memory Redis client for AI Studio (data resets on container sleep)
 type StoredValue = {
   value: string;
   expiresAt: number | null;
 };
 
-class InMemoryRedis extends EventEmitter {
+export interface RedisClientLike extends EventEmitter {
+  status: string;
+  connect(): Promise<void>;
+  quit(): Promise<string>;
+  disconnect(): void;
+  get(key: string): Promise<string | null>;
+  set(
+    key: string,
+    value: string | number,
+    ...args: Array<string | number>
+  ): Promise<"OK" | null>;
+  del(key: string): Promise<number>;
+  incr(key: string): Promise<number>;
+  expire(key: string, seconds: number): Promise<number>;
+  pexpire(key: string, milliseconds: number): Promise<number>;
+  ttl(key: string): Promise<number>;
+  pttl(key: string): Promise<number>;
+  eval(
+    script: string,
+    numKeys: number,
+    ...args: Array<string | number>
+  ): Promise<unknown>;
+  hincrbyfloat(key: string, field: string, increment: number): Promise<string>;
+  hset(key: string, field: string, value: string | number): Promise<number>;
+  hget(key: string, field: string): Promise<string | null>;
+  hgetall(key: string): Promise<Record<string, string>>;
+  lpush(key: string, ...values: string[]): Promise<number>;
+  ltrim(key: string, start: number, stop: number): Promise<"OK">;
+  lrange(key: string, start: number, stop: number): Promise<string[]>;
+  publish(channel: string, message: string): Promise<number>;
+  subscribe(...channels: string[]): Promise<number>;
+}
+
+const RATE_LIMIT_LUA_MARKER = "-- RATE_LIMIT_ATOMIC_WINDOW";
+const RELEASE_LOCK_LUA_MARKER = "-- RELEASE_LOCK_ATOMIC";
+
+export const RATE_LIMIT_ATOMIC_SCRIPT = `${RATE_LIMIT_LUA_MARKER}
+local current = redis.call("INCR", KEYS[1])
+local pttl = redis.call("PTTL", KEYS[1])
+if current == 1 or pttl <= 0 then
+  redis.call("PEXPIRE", KEYS[1], tonumber(ARGV[1]))
+  pttl = tonumber(ARGV[1])
+end
+return { current, pttl }
+`;
+
+const RELEASE_LOCK_ATOMIC_SCRIPT = `${RELEASE_LOCK_LUA_MARKER}
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+  return redis.call("DEL", KEYS[1])
+end
+return 0
+`;
+
+export class InMemoryRedis extends EventEmitter implements RedisClientLike {
   status = "ready";
   private readonly kv = new Map<string, StoredValue>();
   private readonly hashes = new Map<string, Map<string, string>>();
@@ -40,18 +94,22 @@ class InMemoryRedis extends EventEmitter {
     return this.kv.get(key)?.value ?? null;
   }
 
-  async set(key: string, value: string | number, ...args: Array<string | number>): Promise<"OK" | null> {
+  async set(
+    key: string,
+    value: string | number,
+    ...args: Array<string | number>
+  ): Promise<"OK" | null> {
     const strVal = String(value);
-    let ttlSeconds: number | null = null;
+    let ttlMs: number | null = null;
     let onlyIfNotExists = false;
 
     for (let i = 0; i < args.length; i += 1) {
       const token = String(args[i]).toUpperCase();
       if (token === "EX" && i + 1 < args.length) {
-        ttlSeconds = Number(args[i + 1]);
+        ttlMs = Number(args[i + 1]) * 1000;
         i += 1;
       } else if (token === "PX" && i + 1 < args.length) {
-        ttlSeconds = Number(args[i + 1]) / 1000;
+        ttlMs = Number(args[i + 1]);
         i += 1;
       } else if (token === "NX") {
         onlyIfNotExists = true;
@@ -64,13 +122,15 @@ class InMemoryRedis extends EventEmitter {
 
     this.kv.set(key, {
       value: strVal,
-      expiresAt: ttlSeconds !== null && Number.isFinite(ttlSeconds) ? Date.now() + ttlSeconds * 1000 : null,
+      expiresAt:
+        ttlMs !== null && Number.isFinite(ttlMs) ? Date.now() + ttlMs : null,
     });
     return "OK";
   }
 
   async del(key: string): Promise<number> {
-    const existed = this.kv.delete(key) || this.hashes.delete(key) || this.lists.delete(key);
+    const existed =
+      this.kv.delete(key) || this.hashes.delete(key) || this.lists.delete(key);
     return existed ? 1 : 0;
   }
 
@@ -83,20 +143,60 @@ class InMemoryRedis extends EventEmitter {
   }
 
   async expire(key: string, seconds: number): Promise<number> {
+    return this.pexpire(key, seconds * 1000);
+  }
+
+  async pexpire(key: string, milliseconds: number): Promise<number> {
     const entry = this.kv.get(key);
     if (entry) {
-      entry.expiresAt = Date.now() + seconds * 1000;
+      entry.expiresAt = Date.now() + milliseconds;
       return 1;
     }
     return 0;
   }
 
   async ttl(key: string): Promise<number> {
+    const pttl = await this.pttl(key);
+    if (pttl < 0) return pttl;
+    return Math.max(0, Math.ceil(pttl / 1000));
+  }
+
+  async pttl(key: string): Promise<number> {
     if (this.isExpired(key)) return -2;
     const entry = this.kv.get(key);
     if (!entry) return -2;
     if (entry.expiresAt === null) return -1;
-    return Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 1000));
+    return Math.max(0, entry.expiresAt - Date.now());
+  }
+
+  async eval(
+    script: string,
+    numKeys: number,
+    ...args: Array<string | number>
+  ): Promise<unknown> {
+    if (script.includes(RATE_LIMIT_LUA_MARKER) && numKeys >= 1) {
+      const key = String(args[0]);
+      const windowMs = Number(args[numKeys] ?? 60_000);
+      const current = await this.incr(key);
+      let pttl = await this.pttl(key);
+      if (current === 1 || pttl <= 0) {
+        await this.pexpire(key, windowMs);
+        pttl = windowMs;
+      }
+      return [current, pttl];
+    }
+
+    if (script.includes(RELEASE_LOCK_LUA_MARKER) && numKeys >= 1) {
+      const key = String(args[0]);
+      const expectedToken = String(args[numKeys] ?? "");
+      const current = await this.get(key);
+      if (current === expectedToken) {
+        return this.del(key);
+      }
+      return 0;
+    }
+
+    throw new Error("Unsupported Lua script in InMemoryRedis.");
   }
 
   async hincrbyfloat(key: string, field: string, increment: number): Promise<string> {
@@ -158,15 +258,100 @@ class InMemoryRedis extends EventEmitter {
   }
 }
 
-const globalForRedis = globalThis as unknown as { redis?: InMemoryRedis };
+function createIoRedisClient(redisUrl: string): RedisClientLike {
+  const client = new Redis(redisUrl, {
+    lazyConnect: true,
+    maxRetriesPerRequest: 2,
+    enableReadyCheck: true,
+    retryStrategy: (attempt) => Math.min(attempt * 200, 3_000),
+  });
 
-export const redis = globalForRedis.redis ?? new InMemoryRedis();
+  client.on("error", (error) => {
+    console.warn("[Redis] Connection error:", error.message);
+  });
+
+  return client as unknown as RedisClientLike;
+}
+
+function createRedisClient(): RedisClientLike {
+  const redisUrl = process.env.REDIS_URL?.trim();
+  if (redisUrl) {
+    return createIoRedisClient(redisUrl);
+  }
+
+  return new InMemoryRedis();
+}
+
+const globalForRedis = globalThis as unknown as { redis?: RedisClientLike };
+
+export const redis: RedisClientLike = globalForRedis.redis ?? createRedisClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForRedis.redis = redis;
 }
 
-export function createRedisPubSubPair() {
+export async function ensureRedisReady(client: RedisClientLike = redis): Promise<boolean> {
+  if (client.status === "ready") {
+    return true;
+  }
+
+  if (client.status === "wait" || client.status === "close" || client.status === "end") {
+    try {
+      await client.connect();
+      const postConnectStatus: string = client.status;
+      return postConnectStatus === "ready";
+    } catch {
+      return false;
+    }
+  }
+
+  return (client.status as string) === "ready";
+}
+
+export async function acquireDistributedLock(
+  lockKey: string,
+  ttlMs: number,
+  client: RedisClientLike = redis,
+): Promise<string | null> {
+  const token = crypto.randomUUID();
+  const ready = await ensureRedisReady(client);
+  if (!ready) {
+    return null;
+  }
+
+  try {
+    const result = await client.set(lockKey, token, "PX", Math.max(1_000, ttlMs), "NX");
+    return result === "OK" ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function releaseDistributedLock(
+  lockKey: string,
+  token: string,
+  client: RedisClientLike = redis,
+): Promise<boolean> {
+  try {
+    const deleted = await client.eval(RELEASE_LOCK_ATOMIC_SCRIPT, 1, lockKey, token);
+    return Number(deleted) > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function createRedisPubSubPair(): {
+  pub: RedisClientLike;
+  sub: RedisClientLike;
+} {
+  const redisUrl = process.env.REDIS_URL?.trim();
+  if (redisUrl) {
+    return {
+      pub: createIoRedisClient(redisUrl),
+      sub: createIoRedisClient(redisUrl),
+    };
+  }
+
   const pub = new InMemoryRedis();
   const sub = new InMemoryRedis();
 

@@ -10,6 +10,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
+import { EVENT_CATEGORIES } from "@/domains/events/categories";
 import { listDiscoverableEvents } from "@/domains/discovery/service";
 
 const FALLBACK_EVENT_COVER =
@@ -17,16 +19,8 @@ const FALLBACK_EVENT_COVER =
 
 export const dynamic = "force-dynamic";
 
-function formatEventSchedule(startAtIso: string) {
-  const startAt = new Date(startAtIso);
-
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(startAt);
+function formatEventSchedule(startAtIso: string, timezone: string) {
+  return formatDateTimeInTimezone(startAtIso, timezone);
 }
 
 function formatEventLocation(input: {
@@ -55,7 +49,7 @@ function formatEventLocation(input: {
 }
 
 export default async function HomePage() {
-  const categories = ["All", "Tech", "Music", "Design", "Business", "Health", "Sports", "Arts"];
+  const categories = ["All", ...EVENT_CATEGORIES];
   const featuredEvents = await listDiscoverableEvents({
     page: "1",
     pageSize: "3",
@@ -109,13 +103,13 @@ export default async function HomePage() {
           <h2 className="text-lg font-semibold text-gray-900">Browse by category</h2>
           <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
             {categories.map((category) => (
-              <button
+              <Link
                 key={category}
-                type="button"
+                href={category === "All" ? "/discover" : `/discover?category=${encodeURIComponent(category)}`}
                 className="whitespace-nowrap rounded-full border border-gray-200 bg-white px-5 py-2 text-sm font-medium text-gray-600 transition-colors hover:border-orange-200 hover:bg-orange-50 hover:text-orange-600"
               >
                 {category}
-              </button>
+              </Link>
             ))}
           </div>
         </section>
@@ -149,9 +143,17 @@ export default async function HomePage() {
                     />
                   </div>
                   <CardContent className="space-y-3">
-                    <p className="flex items-center gap-2 text-xs font-semibold text-orange-500">
-                      <Calendar className="h-4 w-4" /> {formatEventSchedule(event.startAt)}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="flex items-center gap-2 text-xs font-semibold text-orange-500">
+                        <Calendar className="h-4 w-4" />{" "}
+                        {formatEventSchedule(event.startAt, event.timezone)}
+                      </p>
+                      {event.category ? (
+                        <span className="rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-semibold text-orange-600">
+                          {event.category}
+                        </span>
+                      ) : null}
+                    </div>
                     <h3 className="text-lg font-bold text-gray-900">{event.title}</h3>
                     <p className="line-clamp-3 text-sm text-gray-500">
                       {event.description ?? "No description available yet."}

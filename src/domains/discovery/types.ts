@@ -45,11 +45,13 @@ export type DiscoveryEventCard = {
   id: string;
   title: string;
   slug: string | null;
+  category: string | null;
   description: string | null;
   coverImageUrl: string | null;
   galleryImages: string[];
   startAt: string;
   endAt: string;
+  timezone: string;
   venueMode: VenueMode;
   venueName: string | null;
   venueAddress: string | null;
@@ -155,6 +157,7 @@ export type EventReputationSnapshot = {
 export type DiscoverableEventDetail = {
   id: string;
   title: string;
+  category: string | null;
   description: string | null;
   coverImageUrl: string | null;
   galleryImages: string[];

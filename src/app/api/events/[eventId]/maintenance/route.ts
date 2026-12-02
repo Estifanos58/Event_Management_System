@@ -12,7 +12,7 @@ export async function POST(
 
     await requirePermission({
       context: createAccessContext(ScopeType.EVENT, eventId),
-      permission: "ticket.manage",
+      permission: "event.manage",
       action: "ticketing.maintenance.run",
       targetType: "Event",
       targetId: eventId,

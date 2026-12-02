@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ScopeType } from "@prisma/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { listDiscoverableEvents } from "@/domains/discovery/service";
 import type { DiscoveryListResult } from "@/domains/discovery/types";
 import { listMyNotifications } from "@/domains/notifications/service";
@@ -17,6 +18,7 @@ type DashboardUpcomingTicket = {
     id: string;
     title: string;
     startAt: Date;
+    timezone: string;
   };
   ticketClass: {
     name: string;
@@ -33,8 +35,8 @@ type DashboardNotification = {
   status: string;
 };
 
-function formatDate(value: Date) {
-  return value.toLocaleString();
+function formatDate(value: Date, timezone: string) {
+  return formatDateTimeInTimezone(value, timezone);
 }
 
 export default async function AttendeeDashboardPage() {
@@ -105,6 +107,7 @@ export default async function AttendeeDashboardPage() {
               id: true,
               title: true,
               startAt: true,
+              timezone: true,
             },
           },
           ticketClass: {
@@ -202,7 +205,8 @@ export default async function AttendeeDashboardPage() {
                     >
                       <p className="font-medium text-gray-900">{ticket.event.title}</p>
                       <p className="mt-1 text-gray-500">
-                        {ticket.ticketClass.name} ({ticket.ticketClass.type}) / {formatDate(ticket.event.startAt)}
+                        {ticket.ticketClass.name} ({ticket.ticketClass.type}) /{" "}
+                        {formatDate(ticket.event.startAt, ticket.event.timezone)}
                       </p>
                       <Link
                         href={`/attendee/tickets/${ticket.id}`}

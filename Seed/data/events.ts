@@ -63,6 +63,7 @@ type EventSeedResult = {
 
 type EventBlueprint = {
   title: string;
+  category: string;
   description: string;
   status: EventStatus;
   visibility: EventVisibility;
@@ -80,6 +81,7 @@ const EVENTS_PER_ORGANIZER = 5;
 const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
     title: "Tech Conference 2026",
+    category: "Tech",
     description: "A high-volume engineering conference with keynotes, expo halls, and sold-out ticket demand.",
     status: EventStatus.PUBLISHED,
     visibility: EventVisibility.PUBLIC,
@@ -93,6 +95,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "City Innovation Live Sprint",
+    category: "Tech",
     description: "A currently running innovation sprint with real-time check-ins and gate activity.",
     status: EventStatus.LIVE,
     visibility: EventVisibility.PUBLIC,
@@ -106,6 +109,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "AI Workshop Intensive",
+    category: "Tech",
     description: "Completed hands-on workshop where attendees submitted feedback and ratings.",
     status: EventStatus.COMPLETED,
     visibility: EventVisibility.PUBLIC,
@@ -119,6 +123,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "Music Festival Night Lights",
+    category: "Music",
     description: "A festival cancelled due to severe weather with attendee updates and refunds in motion.",
     status: EventStatus.CANCELLED,
     visibility: EventVisibility.PUBLIC,
@@ -132,6 +137,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "Private VIP Networking Circle",
+    category: "Business",
     description: "Invite-only executive networking evening with premium lounge access.",
     status: EventStatus.PUBLISHED,
     visibility: EventVisibility.PRIVATE,
@@ -145,6 +151,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "Hybrid Webinar Growth Playbook",
+    category: "Business",
     description: "Virtual-first strategic webinar with hybrid breakout rooms and digital networking.",
     status: EventStatus.PUBLISHED,
     visibility: EventVisibility.PUBLIC,
@@ -158,6 +165,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "Startup Community Demo Day",
+    category: "Business",
     description: "Early-stage product demos and investor Q&A sessions.",
     status: EventStatus.DRAFT,
     visibility: EventVisibility.UNLISTED,
@@ -171,6 +179,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "University Club Hack Jam",
+    category: "Tech",
     description: "Campus coding challenge under review before publication.",
     status: EventStatus.IN_REVIEW,
     visibility: EventVisibility.UNLISTED,
@@ -184,6 +193,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "Design Systems Summit",
+    category: "Design",
     description: "Design and engineering collaboration summit with strong speaker lineup.",
     status: EventStatus.PUBLISHED,
     visibility: EventVisibility.PUBLIC,
@@ -197,6 +207,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "Community Builder Forum",
+    category: "Arts",
     description: "Live forum with active attendee arrivals and community-led sessions.",
     status: EventStatus.LIVE,
     visibility: EventVisibility.PUBLIC,
@@ -210,6 +221,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "Platform Security Roundtable",
+    category: "Tech",
     description: "Completed security and privacy roundtable with compliance follow-ups.",
     status: EventStatus.COMPLETED,
     visibility: EventVisibility.UNLISTED,
@@ -223,6 +235,7 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
   },
   {
     title: "Future Commerce Expo",
+    category: "Business",
     description: "Postponed commerce expo awaiting finalized venue logistics.",
     status: EventStatus.POSTPONED,
     visibility: EventVisibility.PUBLIC,
@@ -259,6 +272,7 @@ export function buildEvents(input: {
         orgId: pickCyclic(input.orgIds, organizerIndex),
         createdBy: organizerId,
         title: `${blueprint.title} - Series ${organizerIndex + 1}-${slotIndex + 1}`,
+        category: blueprint.category,
         description: `${blueprint.description} Hosted by organizer ${organizerIndex + 1}.`,
         status: blueprint.status,
         visibility: blueprint.visibility,
@@ -292,6 +306,7 @@ export function buildEvents(input: {
     id: profile.id,
     orgId: profile.orgId,
     title: profile.title,
+    category: profile.category,
     description: profile.description,
     coverImageUrl: profile.coverImageUrl,
     galleryImages: profile.galleryImages,

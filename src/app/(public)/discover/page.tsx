@@ -4,6 +4,8 @@ import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDateTimeInTimezone } from "@/core/time/timezone";
+import { EVENT_CATEGORIES, normalizeEventCategory } from "@/domains/events/categories";
 import { getDiscoverySuggestions, listDiscoverableEvents } from "@/domains/discovery/service";
 import type { DiscoverySort } from "@/domains/discovery/types";
 
@@ -150,14 +152,8 @@ function buildDiscoverHref(
   return query.length > 0 ? `/discover?${query}` : "/discover";
 }
 
-function formatEventDate(dateIso: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(dateIso));
+function formatEventDate(dateIso: string, timezone: string) {
+  return formatDateTimeInTimezone(dateIso, timezone);
 }
 
 function formatPrice(amount: number | null, currency: string | null) {
@@ -184,7 +180,11 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
   const params = await searchParams;
 
   const q = normalizeTextParam(params.q);
-  const category = normalizeTextParam(params.category);
+  const rawCategory = normalizeTextParam(params.category);
+  const category =
+    rawCategory && rawCategory.toLowerCase() !== "all"
+      ? normalizeEventCategory(rawCategory)
+      : undefined;
   const location = normalizeTextParam(params.location);
   const organizer = normalizeTextParam(params.organizer);
   const eventType = normalizeEventType(params.eventType);
@@ -257,7 +257,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
 
   const activeFilters = [
     q ? `Query: ${q}` : null,
-    category ? `Category term: ${category}` : null,
+    category ? `Category: ${category}` : null,
     location ? `Location: ${location}` : null,
     organizer ? `Organizer: ${organizer}` : null,
     eventType ? `Type: ${eventType}` : null,
@@ -308,13 +308,18 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                 </label>
 
                 <label className="text-sm font-medium text-gray-900">
-                  Category term
-                  <Input
-                    className="mt-1"
-                    name="category"
-                    defaultValue={category}
-                    placeholder="music, conference, festival"
-                  />
+                  Category
+                  <Select className="mt-1" name="category" defaultValue={category ?? ""}>
+                    <option value="">All categories</option>
+                    {EVENT_CATEGORIES.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                    {category && !EVENT_CATEGORIES.includes(category as (typeof EVENT_CATEGORIES)[number]) ? (
+                      <option value={category}>{category}</option>
+                    ) : null}
+                  </Select>
                 </label>
 
                 <label className="text-sm font-medium text-gray-900">
@@ -482,6 +487,35 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
         </aside>
 
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={buildDiscoverHref(currentParams, { category: undefined, page: "1" })}
+              className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                !category
+                  ? "border-orange-500 bg-orange-500 text-white"
+                  : "border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-600"
+              }`}
+            >
+              All
+            </Link>
+            {EVENT_CATEGORIES.map((option) => {
+              const active = category?.toLowerCase() === option.toLowerCase();
+              return (
+                <Link
+                  key={option}
+                  href={buildDiscoverHref(currentParams, { category: option, page: "1" })}
+                  className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? "border-orange-500 bg-orange-500 text-white"
+                      : "border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-600"
+                  }`}
+                >
+                  {option}
+                </Link>
+              );
+            })}
+          </div>
+
           <div className="text-sm text-gray-500">
             {result
               ? `Showing ${items.length} of ${result.total} discoverable events`
@@ -525,8 +559,13 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                     <div className="space-y-4">
                       <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-gray-500">
                         <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-3 py-1 text-orange-600">
-                          <Calendar className="h-3.5 w-3.5" /> {formatEventDate(item.startAt)}
+                          <Calendar className="h-3.5 w-3.5" /> {formatEventDate(item.startAt, item.timezone)}
                         </span>
+                        {item.category ? (
+                          <span className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 font-semibold text-gray-700">
+                            {item.category}
+                          </span>
+                        ) : null}
                         <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-gray-600">
                           <MapPin className="h-3.5 w-3.5" /> {item.organizer.region}
                         </span>
