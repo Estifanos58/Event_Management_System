@@ -28,8 +28,7 @@ const AVAILABILITY_OPTIONS = [
 
 const PAGE_SIZE_OPTIONS = ["12", "24", "36", "50"] as const;
 
-const FALLBACK_EVENT_COVER =
-  "https://images.unsplash.com/photo-1511578314322-379afb476865?w=1200&auto=format&fit=crop&q=70";
+const FALLBACK_EVENT_COVER = "/images/event-hero.png";
 
 type DiscoverPageProps = {
   searchParams: Promise<{
@@ -271,23 +270,22 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
   ].filter((value): value is string => Boolean(value));
 
   return (
-    <div className="space-y-8">
-      <header className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-orange-500">Discovery</p>
-        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-gray-900">
-          Discover Events That Matter
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm text-gray-500">
-          Explore curated events by region, format, and organizer to find your next experience.
+    <div className="mx-auto w-full max-w-7xl space-y-8 px-5 py-10 sm:px-8 lg:px-12">
+      <header className="relative overflow-hidden rounded-3xl bg-gray-950 px-6 py-9 text-white sm:px-10 sm:py-11">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-orange-400/20 blur-3xl" />
+        <p className="relative text-xs font-semibold uppercase tracking-[0.16em] text-orange-300">Your next great plan</p>
+        <h1 className="relative mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Discover something unforgettable.</h1>
+        <p className="relative mt-3 max-w-2xl text-sm leading-6 text-white/65 sm:text-base">
+          Find the gatherings, ideas, and experiences that bring people together.
         </p>
       </header>
 
-      <section className="grid gap-6 xl:grid-cols-[320px_1fr]">
-        <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
+      <section className="grid items-start gap-6 xl:grid-cols-[288px_minmax(0,1fr)]">
+        <aside className="space-y-4 xl:sticky xl:top-24 xl:self-start">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <SlidersHorizontal className="h-5 w-5 text-orange-500" /> Search and Filters
+              <CardTitle className="flex items-center gap-2 text-base">
+                <SlidersHorizontal className="size-4 text-orange-600" /> Refine your search
               </CardTitle>
               <CardDescription>
                 Search with all discovery filters available in the backend.
@@ -488,7 +486,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
               : "Discovery results are temporarily unavailable."}
           </div>
 
-          <section className="grid gap-6 md:grid-cols-2">
+          <section className="grid gap-5 md:grid-cols-2" aria-label="Discoverable events">
             {!result ? (
               <Card className="md:col-span-2">
                 <CardContent className="py-12 text-center">
@@ -511,7 +509,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                     <img
                       src={item.coverImageUrl ?? FALLBACK_EVENT_COVER}
                       alt={item.title}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover/card:scale-[1.03] motion-reduce:transform-none"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent" />
                   </div>

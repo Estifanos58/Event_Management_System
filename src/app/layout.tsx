@@ -4,8 +4,8 @@ import { ThemeProvider } from "@/components/theme/theme-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Event Management System",
-  description: "Frontend rebuild in progress.",
+  title: "Event Empire — Find your next experience",
+  description: "Discover unforgettable events, manage tickets, and bring your community together with Event Empire.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
