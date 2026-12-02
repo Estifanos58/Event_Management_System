@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "../core/env-load";
 
 import { createServer } from "node:http";
 import { env } from "../env";

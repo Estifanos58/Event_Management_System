@@ -1,3 +1,4 @@
+import "../src/core/env-load";
 import { Prisma, PrismaClient } from "@prisma/client";
 import {
   buildAuditEvents,

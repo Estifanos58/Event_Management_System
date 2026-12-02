@@ -5,6 +5,7 @@ import { Prisma, ScopeType } from "@prisma/client";
 import { ZodError, z } from "zod";
 import { resolveSeedExecutionOptions } from "../Seed/seed";
 import { verifyChapaPayloadSignature } from "@/core/chapa/signature";
+import { loadLocalEnvFiles } from "@/core/env-load";
 import { readJsonBody } from "@/core/http/request";
 import {
   acquireDistributedLock,
@@ -267,4 +268,31 @@ test("readJsonBody, toErrorResponse, and PERSONAL scope IDOR guard behave safely
   });
   assert.equal(crossPersonal.roles.length, 0);
   assert.equal(crossPersonal.permissions.size, 0);
+});
+
+test("loadLocalEnvFiles normalizes Postgres URL aliases when DATABASE_URL is unset", () => {
+  const prevDb = process.env.DATABASE_URL;
+  const prevPostgresUrl = process.env.POSTGRES_URL;
+  try {
+    delete process.env.DATABASE_URL;
+    process.env.POSTGRES_URL = "postgresql://postgres:secret@localhost:5432/events";
+
+    loadLocalEnvFiles();
+    assert.equal(
+      process.env.DATABASE_URL,
+      "postgresql://postgres:secret@localhost:5432/events",
+    );
+  } finally {
+    if (prevDb === undefined) {
+      delete process.env.DATABASE_URL;
+    } else {
+      process.env.DATABASE_URL = prevDb;
+    }
+
+    if (prevPostgresUrl === undefined) {
+      delete process.env.POSTGRES_URL;
+    } else {
+      process.env.POSTGRES_URL = prevPostgresUrl;
+    }
+  }
 });

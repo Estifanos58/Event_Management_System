@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "../core/env-load";
 
 import { runComplianceMaintenance } from "../domains/compliance/service";
 import { env } from "../core/env";

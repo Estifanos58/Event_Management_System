@@ -1,3 +1,4 @@
+import "./env-load";
 import crypto from "node:crypto";
 import { z } from "zod";
 

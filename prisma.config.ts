@@ -1,4 +1,5 @@
 
+import "./src/core/env-load";
 import { defineConfig } from "prisma/config";
 
 export default defineConfig({
@@ -9,6 +10,6 @@ export default defineConfig({
   },
   engine: "classic",
   datasource: {
-    url: process.env.DATABASE_URL ?? "postgresql://localhost:5432/event_empire",
+    url: process.env.DATABASE_URL?.trim() || "postgresql://localhost:5432/event_empire",
   },
 });
