@@ -49,7 +49,7 @@ export default async function DiscoverEventDetailPage({
   const heroImage = detail.coverImageUrl ?? detail.galleryImages[0] ?? FALLBACK_EVENT_COVER;
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-5 py-10 sm:px-8 lg:px-12">
       <section className="relative h-[320px] overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 shadow-sm">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={heroImage} alt={detail.title} className="h-full w-full object-cover" />

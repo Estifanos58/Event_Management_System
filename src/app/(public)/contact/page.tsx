@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export default function ContactPage() {
   return (
-    <div className="space-y-8">
+    <div className="mx-auto w-full max-w-7xl space-y-8 px-5 py-10 sm:px-8 lg:px-12">
       <header>
         <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Contact and Support</h1>
         <p className="mt-2 text-sm text-gray-500">
