@@ -4,20 +4,24 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
 
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
 const VISUAL_TRACKS = [
   {
     category: "Tech",
     title: "Engineering & Product Summits",
-    detail: "Systems architecture, developer tooling, and hands-on workshops.",
+    detail: "Systems architecture, developer tooling, and hands-on technical workshops.",
     image: "/images/tech-summit.jpg",
     index: "01",
+    spanClass: "lg:col-span-7 h-80 sm:h-[340px]",
   },
   {
     category: "Music",
     title: "Live Stages & Cultural Nights",
-    detail: "Intimate acoustic venues, brass ensembles, and late-night festivals.",
+    detail: "Intimate acoustic rooms, ensembles, and open-air weekend festivals.",
     image: "/images/music-stage.jpg",
     index: "02",
+    spanClass: "lg:col-span-5 h-80 sm:h-[340px]",
   },
   {
     category: "Design",
@@ -25,6 +29,7 @@ const VISUAL_TRACKS = [
     detail: "Industrial design showcases, typography forums, and spatial galleries.",
     image: "/images/design-expo.jpg",
     index: "03",
+    spanClass: "lg:col-span-5 h-72 sm:h-[310px]",
   },
   {
     category: "Business",
@@ -32,6 +37,7 @@ const VISUAL_TRACKS = [
     detail: "Private leadership forums, investor demo days, and growth clinics.",
     image: "/images/business-forum.jpg",
     index: "04",
+    spanClass: "lg:col-span-7 h-72 sm:h-[310px]",
   },
 ] as const;
 
@@ -44,58 +50,62 @@ export function LandingCategoryShowcase({
 }) {
   return (
     <div className="space-y-8">
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-5 lg:grid-cols-12">
         {VISUAL_TRACKS.map((track, idx) => {
           const count = categoryCounts[track.category] ?? 0;
           return (
             <motion.div
               key={track.category}
-              initial={{ opacity: 0.9, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.12 }}
+              initial={{ y: 18 }}
+              whileInView={{ y: 0 }}
+              whileHover={{ y: -4 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{
-                duration: 0.36,
+                duration: 0.46,
                 delay: idx * 0.05,
-                ease: [0.22, 1, 0.36, 1],
+                ease: EASE_OUT_EXPO,
               }}
+              className={track.spanClass}
             >
               <Link
                 href={`/discover?category=${encodeURIComponent(track.category)}`}
-                className="group relative flex h-80 flex-col justify-between overflow-hidden rounded-xl border border-[#E6E3DC] bg-[#0F1419] p-5 text-white transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E28]"
+                className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[#E4E4DE] bg-[#0B0D11] p-6 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={track.image}
                   alt={track.title}
                   referrerPolicy="no-referrer"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-linear-to-t from-[#0F1419]/92 via-[#0F1419]/45 to-[#0F1419]/25 transition-opacity duration-200 group-hover:opacity-90"
+                  className="absolute inset-0 bg-linear-to-t from-[#0B0D11]/92 via-[#0B0D11]/40 to-[#0B0D11]/20 transition-opacity duration-300 group-hover:opacity-95"
                 />
 
                 <div className="relative z-10 flex items-center justify-between text-xs font-mono text-white/80">
-                  <span>{track.index}</span>
-                  <span className="tabular-nums">
-                    {count > 0 ? `${count} listed` : "Explore"}
+                  <span>{track.index}.</span>
+                  <span className="tabular-nums text-white/90">
+                    {count > 0 ? `${count} listed` : "Explore track"}
                   </span>
                 </div>
 
-                <div className="relative z-10 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#FDBA74]">
+                <div className="relative z-10 max-w-md space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-semibold text-[#FF8F66]">
                       {track.category}
                     </span>
-                    <ArrowUpRight
-                      className="h-4 w-4 text-white/80 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white"
-                      aria-hidden="true"
-                    />
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 backdrop-blur-sm transition-colors duration-200 group-hover:border-[#E24A22] group-hover:bg-[#E24A22]">
+                      <ArrowUpRight
+                        className="h-4 w-4 text-white transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        aria-hidden="true"
+                      />
+                    </span>
                   </div>
-                  <h3 className="font-display text-lg font-bold leading-snug text-white">
+                  <h3 className="font-display text-xl font-bold leading-snug text-white sm:text-2xl">
                     {track.title}
                   </h3>
-                  <p className="text-xs leading-relaxed text-white/75">
+                  <p className="text-sm leading-relaxed text-white/75">
                     {track.detail}
                   </p>
                 </div>
@@ -105,9 +115,9 @@ export function LandingCategoryShowcase({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E6E3DC] pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E4E4DE] pt-5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#5C636E]">
+          <span className="mr-2 text-xs font-semibold text-[#575B66]">
             More disciplines
           </span>
           {EXTRA_DISCIPLINES.map((category) => {
@@ -116,7 +126,7 @@ export function LandingCategoryShowcase({
               <Link
                 key={category}
                 href={`/discover?category=${encodeURIComponent(category)}`}
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E6E3DC] bg-white px-3.5 text-sm font-medium text-[#0F1419] transition-colors duration-150 hover:border-[#0F1419] hover:bg-[#0F1419] hover:text-white"
+                className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border border-[#E4E4DE] bg-white px-3.5 text-sm font-medium text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] hover:bg-[#0B0D11] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
               >
                 <span>{category}</span>
                 {count > 0 ? (
@@ -129,9 +139,13 @@ export function LandingCategoryShowcase({
 
         <Link
           href="/discover"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#D94E28] transition-colors hover:text-[#B83D1C]"
+          className="group inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-[#E24A22] transition-colors hover:text-[#C43A16]"
         >
-          Browse complete directory <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          Browse complete directory
+          <ArrowUpRight
+            className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            aria-hidden="true"
+          />
         </Link>
       </div>
     </div>

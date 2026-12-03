@@ -102,7 +102,8 @@ const envSchema = z
     WS_ALLOWED_ORIGIN: z.string().min(1).default("http://localhost:3000"),
   })
   .superRefine((data, ctx) => {
-    if (data.NODE_ENV === "production") {
+    const isNextBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+    if (data.NODE_ENV === "production" && !isNextBuildPhase) {
       if (!data.BETTER_AUTH_SECRET || data.BETTER_AUTH_SECRET.length < 32) {
         ctx.addIssue({
           code: "custom",

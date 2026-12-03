@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "motion/react";
 import { Star, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -60,7 +61,7 @@ function renderStars(value: number) {
         key={`star:${starValue}`}
         className={cn(
           "h-4 w-4",
-          filled ? "fill-orange-500 text-orange-500" : "text-gray-300",
+          filled ? "fill-[#E24A22] text-[#E24A22]" : "text-[#D4D4CE]",
         )}
       />
     );
@@ -71,8 +72,8 @@ async function getEventFeedbackState(eventId: string, page: number, pageSize: nu
   const response = await fetch(
     `/api/discovery/events/${eventId}/feedback?page=${page}&pageSize=${pageSize}`,
     {
-    method: "GET",
-    cache: "no-store",
+      method: "GET",
+      cache: "no-store",
     },
   );
 
@@ -121,6 +122,7 @@ async function deleteEventFeedback(eventId: string) {
 
 export function EventFeedbackPanel({ eventId, initialState }: EventFeedbackPanelProps) {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
   const [page, setPage] = useState(initialState.entryPagination.page);
   const [pageSize] = useState(initialState.entryPagination.pageSize);
 
@@ -208,64 +210,71 @@ export function EventFeedbackPanel({ eventId, initialState }: EventFeedbackPanel
   }
 
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4E4DE] pb-4">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">Attendee Feedback</h2>
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="font-mono text-xs text-[#E24A22]">Reviews</p>
+          <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#0B0D11]">
+            Attendee feedback
+          </h2>
+          <p className="mt-1.5 text-sm text-[#575B66] tabular-nums">
             {feedbackState.feedbackSummary.ratingCount === 0
-              ? "No feedback has been submitted for this event yet."
-              : `${feedbackState.feedbackSummary.ratingCount} ratings with an average of ${feedbackState.feedbackSummary.ratingAverage.toFixed(1)}.`}
+              ? "No reviews have been submitted for this event yet."
+              : `${feedbackState.feedbackSummary.ratingCount} ratings · ${feedbackState.feedbackSummary.ratingAverage.toFixed(1)} average`}
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-right">
-          <p className="flex items-center justify-end gap-1 text-sm font-semibold text-gray-900">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-0.5">
             {renderStars(Math.round(feedbackState.feedbackSummary.ratingAverage))}
-          </p>
-          <p className="mt-1 text-xs text-gray-500">
+          </div>
+          <span className="font-mono text-sm font-bold text-[#0B0D11] tabular-nums">
             {feedbackState.feedbackSummary.ratingAverage.toFixed(1)} / 5
-          </p>
+          </span>
         </div>
       </div>
 
-      <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
-        <p className="text-sm font-semibold text-gray-900">Your feedback</p>
-        <p className="mt-1 text-xs text-gray-500">{feedbackState.feedbackEligibility.reason}</p>
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-display text-base font-bold text-[#0B0D11]">Share your review</h3>
+          <p className="text-xs text-[#575B66]">{feedbackState.feedbackEligibility.reason}</p>
+        </div>
 
-        <form className="mt-4 space-y-3" onSubmit={handleSubmit}>
+        <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Star rating</p>
+            <p className="text-xs font-semibold text-[#0B0D11]">Star rating</p>
             <div className="mt-2 flex items-center gap-1">
               {Array.from({ length: 5 }, (_, index) => {
                 const starValue = index + 1;
                 const filled = starValue <= rating;
 
                 return (
-                  <button
+                  <motion.button
                     key={`selector:${starValue}`}
                     type="button"
-                    className="rounded-md p-1 transition-colors hover:bg-orange-50"
+                    whileHover={prefersReducedMotion || !canSubmitFeedback ? undefined : { scale: 1.15 }}
+                    whileTap={prefersReducedMotion || !canSubmitFeedback ? undefined : { scale: 0.94 }}
+                    className="rounded-md p-1.5 transition-colors hover:bg-[#F1F1EE] disabled:opacity-50"
                     onClick={() => setRating(starValue)}
                     disabled={!canSubmitFeedback || isPending}
                     aria-label={`Rate ${starValue} stars`}
                   >
                     <Star
                       className={cn(
-                        "h-5 w-5",
-                        filled ? "fill-orange-500 text-orange-500" : "text-gray-300",
+                        "h-5 w-5 transition-colors",
+                        filled ? "fill-[#E24A22] text-[#E24A22]" : "text-[#D4D4CE]",
                       )}
                     />
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
           </div>
 
-          <label className="block text-sm font-medium text-gray-900">
+          <label className="block text-xs font-semibold text-[#0B0D11]">
             Comment
             <Textarea
-              className="mt-1"
+              className="mt-1.5 border-[#E4E4DE] bg-[#F8F8F6] text-sm text-[#0B0D11] placeholder:text-[#575B66]/70 focus:border-[#0B0D11] focus:bg-white"
               rows={4}
               value={reviewText}
               onChange={(event) => setReviewText(event.target.value)}
@@ -274,8 +283,12 @@ export function EventFeedbackPanel({ eventId, initialState }: EventFeedbackPanel
             />
           </label>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={!canSubmitFeedback || isPending}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="submit"
+              disabled={!canSubmitFeedback || isPending}
+              className="h-10 rounded-lg bg-[#0B0D11] px-4 text-sm font-semibold text-white hover:bg-[#E24A22]"
+            >
               {submitMutation.isPending
                 ? "Saving..."
                 : viewerFeedback
@@ -289,6 +302,7 @@ export function EventFeedbackPanel({ eventId, initialState }: EventFeedbackPanel
                 variant="secondary"
                 onClick={() => deleteMutation.mutate()}
                 disabled={isPending}
+                className="h-10 rounded-lg border-[#E4E4DE] bg-white text-sm font-medium text-[#0B0D11] hover:border-[#0B0D11]"
               >
                 <Trash2 className="h-4 w-4" />
                 {deleteMutation.isPending ? "Deleting..." : "Delete my feedback"}
@@ -298,22 +312,17 @@ export function EventFeedbackPanel({ eventId, initialState }: EventFeedbackPanel
         </form>
       </div>
 
-      <div className="mt-5 space-y-3">
-        <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-gray-500">
-          Recent comments
-        </h3>
-
-        <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600">
-          <p>
-            Page {feedbackState.entryPagination.page} of {feedbackState.entryPagination.totalPages} -
-            {" "}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#575B66]">
+          <p className="font-mono tabular-nums">
+            Page {feedbackState.entryPagination.page} of {feedbackState.entryPagination.totalPages} ·{" "}
             {feedbackState.entryPagination.total} comments
           </p>
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
               size="sm"
-              className="h-8"
+              className="h-8 rounded-lg border-[#E4E4DE] bg-white text-xs text-[#0B0D11] hover:border-[#0B0D11]"
               disabled={feedbackState.entryPagination.page <= 1 || feedbackQuery.isFetching}
               onClick={() => setPage((previous) => Math.max(1, previous - 1))}
             >
@@ -322,7 +331,7 @@ export function EventFeedbackPanel({ eventId, initialState }: EventFeedbackPanel
             <Button
               variant="secondary"
               size="sm"
-              className="h-8"
+              className="h-8 rounded-lg border-[#E4E4DE] bg-white text-xs text-[#0B0D11] hover:border-[#0B0D11]"
               disabled={
                 feedbackState.entryPagination.page >= feedbackState.entryPagination.totalPages ||
                 feedbackQuery.isFetching
@@ -339,26 +348,51 @@ export function EventFeedbackPanel({ eventId, initialState }: EventFeedbackPanel
         </div>
 
         {feedbackQuery.isLoading ? (
-          <p className="text-sm text-gray-500">Loading feedback...</p>
+          <div className="space-y-3" aria-busy="true">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div
+                key={`feedback-skeleton-${idx}`}
+                className="rounded-2xl border border-[#E4E4DE] bg-white p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="space-y-2">
+                    <div className="skeleton-shimmer h-4 w-32 rounded" />
+                    <div className="skeleton-shimmer h-3 w-24 rounded" />
+                  </div>
+                  <div className="skeleton-shimmer h-4 w-24 rounded" />
+                </div>
+                <div className="mt-4 space-y-2">
+                  <div className="skeleton-shimmer h-3.5 w-full rounded" />
+                  <div className="skeleton-shimmer h-3.5 w-4/5 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : feedbackState.entries.length === 0 ? (
-          <p className="text-sm text-gray-500">No comments yet.</p>
+          <div className="rounded-2xl border border-[#E4E4DE] bg-white px-6 py-10 text-center">
+            <p className="text-sm text-[#575B66]">No comments yet.</p>
+          </div>
         ) : (
-          feedbackState.entries.map((entry) => (
-            <article key={entry.id} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold text-gray-900">{entry.userName}</p>
-                  <p className="mt-1 text-xs text-gray-500">{formatDateTime(entry.createdAt)}</p>
+          <div className="divide-y divide-[#E4E4DE] rounded-2xl border border-[#E4E4DE] bg-white">
+            {feedbackState.entries.map((entry) => (
+              <article key={entry.id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-display text-sm font-bold text-[#0B0D11]">{entry.userName}</p>
+                    <p className="mt-0.5 font-mono text-xs text-[#575B66] tabular-nums">
+                      {formatDateTime(entry.createdAt)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-0.5">{renderStars(entry.rating)}</div>
                 </div>
 
-                <div className="flex items-center gap-1">{renderStars(entry.rating)}</div>
-              </div>
-
-              <p className="mt-3 text-sm text-gray-600">
-                {entry.reviewText?.trim() ? entry.reviewText : "No written comment provided."}
-              </p>
-            </article>
-          ))
+                <p className="mt-3 text-sm leading-relaxed text-[#575B66]">
+                  {entry.reviewText?.trim() ? entry.reviewText : "No written comment provided."}
+                </p>
+              </article>
+            ))}
+          </div>
         )}
       </div>
     </section>

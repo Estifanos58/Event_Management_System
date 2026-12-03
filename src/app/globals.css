@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf9f6;
-  --foreground: #0f1419;
+  --background: #f8f8f6;
+  --foreground: #0b0d11;
   --card: #ffffff;
-  --surface-subtle: #f2efe9;
-  --border: #e6e3dc;
-  --muted: #5c636e;
-  --primary: #d94e28;
-  --primary-hover: #b83d1c;
+  --surface-subtle: #f1f1ee;
+  --border: #e4e4de;
+  --muted: #575b66;
+  --primary: #e24a22;
+  --primary-hover: #c43a16;
   --primary-foreground: #ffffff;
 }
 
@@ -48,9 +48,64 @@ h4,
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes skeleton-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: #ebeae4;
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 100%
+  );
+  animation: skeleton-sweep 1.55s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.skeleton-shimmer-dark {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.skeleton-shimmer-dark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 100%
+  );
+  animation: skeleton-sweep 1.55s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .skeleton-shimmer::after,
+  .skeleton-shimmer-dark::after {
+    animation: none;
+    display: none;
   }
 
   *,
