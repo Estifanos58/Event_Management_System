@@ -231,21 +231,47 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
   ];
 
   const inputClassName =
-    "mt-1.5 h-10 w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3 text-sm text-[#0F1419] placeholder:text-[#5C636E]/70 transition-colors focus:border-[#0F1419] focus:bg-white focus:outline-none";
+    "mt-1.5 h-10 w-full rounded-lg border border-[#E4E4DE] bg-[#F8F8F6] px-3 text-sm text-[#0B0D11] placeholder:text-[#575B66]/70 transition-colors focus:border-[#0B0D11] focus:bg-white focus:outline-none";
 
   return (
     <div className="space-y-8">
       <MotionReveal>
-        <section className="rounded-2xl border border-[#E6E3DC] bg-white p-6 sm:p-8">
-          <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
+        <section className="relative overflow-hidden rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-8">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 600 220"
+            fill="none"
+            className="pointer-events-none absolute -right-12 -top-10 h-60 w-[520px] opacity-40"
+          >
+            <circle
+              cx="440"
+              cy="90"
+              r="78"
+              stroke="#E4E4DE"
+              strokeWidth="1"
+              strokeDasharray="6 6"
+            />
+            <circle
+              cx="440"
+              cy="90"
+              r="128"
+              stroke="#E24A22"
+              strokeOpacity="0.22"
+              strokeWidth="1"
+              strokeDasharray="10 14"
+            />
+            <circle cx="440" cy="90" r="3" fill="#E24A22" fillOpacity="0.45" />
+          </svg>
+
+          <div className="relative z-10 grid gap-6 lg:grid-cols-[1.08fr_0.92fr] lg:items-end">
             <div>
-              <p className="font-mono text-xs font-medium uppercase tracking-[0.14em] text-[#D94E28]">
+              <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
                 Event Directory
               </p>
-              <h1 className="mt-2.5 font-display text-3xl font-extrabold tracking-tight text-[#0F1419] sm:text-4xl">
+              <h1 className="mt-2.5 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
                 {category ? `${category} Events` : "Discover upcoming events"}
               </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#5C636E]">
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#575B66]">
                 Search across curated regional conferences, live stages, design exhibitions, and virtual workshops with real-time availability.
               </p>
             </div>
@@ -253,7 +279,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
             <form
               method="get"
               action="/discover"
-              className="grid gap-2.5 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] p-2 sm:grid-cols-[1fr_auto_auto]"
+              className="grid gap-2.5 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-2 sm:grid-cols-[1fr_auto_auto]"
             >
               <input type="hidden" name="page" value="1" />
               {category ? <input type="hidden" name="category" value={category} /> : null}
@@ -271,7 +297,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
               <label className="relative flex items-center">
                 <span className="sr-only">Search events</span>
                 <Search
-                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#5C636E]"
+                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#575B66]"
                   aria-hidden="true"
                 />
                 <input
@@ -279,7 +305,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                   name="q"
                   defaultValue={q}
                   placeholder="Search title, venue, or organizer..."
-                  className="h-10 w-full rounded-lg bg-white pl-9 pr-3 text-sm text-[#0F1419] placeholder:text-[#5C636E]/75 focus:outline-none focus:ring-2 focus:ring-[#D94E28]/30"
+                  className="h-10 w-full rounded-lg bg-white pl-9 pr-3 text-sm text-[#0B0D11] placeholder:text-[#575B66]/75 focus:outline-none focus:ring-2 focus:ring-[#E24A22]/30"
                 />
               </label>
 
@@ -288,7 +314,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                 <select
                   name="sort"
                   defaultValue={sort}
-                  className="h-10 w-full rounded-lg border border-[#E6E3DC] bg-white px-3 text-sm font-medium text-[#0F1419] focus:outline-none focus:ring-2 focus:ring-[#D94E28]/30"
+                  className="h-10 w-full rounded-lg border border-[#E4E4DE] bg-white px-3 text-sm font-medium text-[#0B0D11] focus:outline-none focus:ring-2 focus:ring-[#E24A22]/30"
                 >
                   {SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -300,14 +326,14 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
 
               <button
                 type="submit"
-                className="inline-flex h-10 items-center justify-center rounded-lg bg-[#D94E28] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#B83D1C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E28]"
+                className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
               >
                 Search
               </button>
             </form>
           </div>
 
-          <div className="mt-7">
+          <div className="relative z-10 mt-7">
             <CategoryMotionRail items={categoryRailItems} layoutIdPrefix="discover-category-rail" />
           </div>
         </section>
@@ -319,7 +345,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
             <form method="get" action="/discover" className="space-y-4">
               <input type="hidden" name="page" value="1" />
 
-              <label className="block text-xs font-semibold text-[#0F1419]">
+              <label className="block text-xs font-semibold text-[#0B0D11]">
                 Keywords
                 <input
                   className={inputClassName}
@@ -329,7 +355,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                 />
               </label>
 
-              <label className="block text-xs font-semibold text-[#0F1419]">
+              <label className="block text-xs font-semibold text-[#0B0D11]">
                 Category
                 <select className={inputClassName} name="category" defaultValue={category ?? ""}>
                   <option value="">All categories</option>
@@ -345,7 +371,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
               </label>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Location
                   <input
                     className={inputClassName}
@@ -355,7 +381,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                   />
                 </label>
 
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Organizer
                   <input
                     className={inputClassName}
@@ -367,7 +393,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Format
                   <select className={inputClassName} name="eventType" defaultValue={eventType ?? ""}>
                     <option value="">Any format</option>
@@ -379,7 +405,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                   </select>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Availability
                   <select
                     className={inputClassName}
@@ -397,7 +423,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Date from
                   <input
                     className={inputClassName}
@@ -406,7 +432,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                     defaultValue={dateFrom}
                   />
                 </label>
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Date to
                   <input
                     className={inputClassName}
@@ -418,7 +444,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Min price
                   <input
                     className={inputClassName}
@@ -430,7 +456,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                     placeholder="0"
                   />
                 </label>
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Max price
                   <input
                     className={inputClassName}
@@ -445,7 +471,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Rating
                   <select className={inputClassName} name="minRating" defaultValue={minRating ?? ""}>
                     <option value="">Any</option>
@@ -457,7 +483,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                   </select>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Sort
                   <select className={inputClassName} name="sort" defaultValue={sort}>
                     {SORT_OPTIONS.map((option) => (
@@ -468,7 +494,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                   </select>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#0F1419]">
+                <label className="block text-xs font-semibold text-[#0B0D11]">
                   Show
                   <select className={inputClassName} name="pageSize" defaultValue={pageSize}>
                     {PAGE_SIZE_OPTIONS.map((option) => (
@@ -480,16 +506,16 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                 </label>
               </div>
 
-              <div className="flex items-center gap-2 border-t border-[#E6E3DC] pt-4">
+              <div className="flex items-center gap-2 border-t border-[#E4E4DE] pt-4">
                 <button
                   type="submit"
-                  className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-[#0F1419] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#D94E28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94E28]"
+                  className="inline-flex h-10 flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-[#0B0D11] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#E24A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
                 >
                   Apply filters
                 </button>
                 <Link
                   href="/discover"
-                  className="inline-flex h-10 items-center justify-center rounded-lg border border-[#E6E3DC] bg-white px-4 text-sm font-medium text-[#5C636E] transition-colors hover:border-[#0F1419] hover:text-[#0F1419]"
+                  className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[#E4E4DE] bg-white px-4 text-sm font-medium text-[#575B66] transition-colors hover:border-[#0B0D11] hover:text-[#0B0D11]"
                 >
                   Reset
                 </Link>
@@ -497,8 +523,8 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
             </form>
 
             {suggestionsResult.suggestions.length > 0 ? (
-              <div className="mt-5 border-t border-[#E6E3DC] pt-4">
-                <p className="text-xs font-semibold text-[#0F1419]">Related queries</p>
+              <div className="mt-5 border-t border-[#E4E4DE] pt-4">
+                <p className="text-xs font-semibold text-[#0B0D11]">Related queries</p>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {suggestionsResult.suggestions.map((suggestion) => (
                     <Link
@@ -507,7 +533,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                         q: suggestion,
                         page: "1",
                       })}
-                      className="rounded-md border border-[#E6E3DC] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium text-[#5C636E] transition-colors hover:border-[#0F1419] hover:text-[#0F1419]"
+                      className="rounded-md border border-[#E4E4DE] bg-[#F8F8F6] px-2.5 py-1 text-xs font-medium text-[#575B66] transition-colors hover:border-[#0B0D11] hover:text-[#0B0D11]"
                     >
                       {suggestion}
                     </Link>
@@ -519,16 +545,16 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
         </aside>
 
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E3DC] pb-4">
-            <p className="text-sm text-[#5C636E]">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4DE] pb-4">
+            <p className="text-sm text-[#575B66]">
               {result ? (
                 <>
                   Showing{" "}
-                  <span className="font-mono font-semibold text-[#0F1419] tabular-nums">
+                  <span className="font-mono font-semibold text-[#0B0D11] tabular-nums">
                     {items.length}
                   </span>{" "}
                   of{" "}
-                  <span className="font-mono font-semibold text-[#0F1419] tabular-nums">
+                  <span className="font-mono font-semibold text-[#0B0D11] tabular-nums">
                     {result.total}
                   </span>{" "}
                   discoverable events
@@ -544,7 +570,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                   <Link
                     key={filter.label}
                     href={buildDiscoverHref(currentParams, filter.clearUpdates)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#E6E3DC] bg-white px-2.5 py-1 text-xs font-medium text-[#0F1419] transition-colors hover:border-[#D94E28] hover:text-[#D94E28]"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#E4E4DE] bg-white px-2.5 py-1 text-xs font-medium text-[#0B0D11] transition-colors hover:border-[#E24A22] hover:text-[#E24A22]"
                   >
                     <span>{filter.label}</span>
                     <X className="h-3 w-3 opacity-60" aria-hidden="true" />
@@ -552,7 +578,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                 ))}
                 <Link
                   href="/discover"
-                  className="text-xs font-semibold text-[#D94E28] hover:text-[#B83D1C]"
+                  className="text-xs font-semibold text-[#E24A22] hover:text-[#C43A16]"
                 >
                   Clear all
                 </Link>
@@ -561,22 +587,22 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
           </div>
 
           {!result ? (
-            <div className="rounded-xl border border-[#E6E3DC] bg-white px-6 py-16 text-center">
-              <p className="text-sm text-[#5C636E]">
+            <div className="rounded-2xl border border-[#E4E4DE] bg-white px-6 py-16 text-center">
+              <p className="text-sm text-[#575B66]">
                 Unable to load discovery events right now. Please try again shortly.
               </p>
             </div>
           ) : items.length === 0 ? (
-            <div className="rounded-xl border border-[#E6E3DC] bg-white px-6 py-16 text-center">
-              <h2 className="font-display text-lg font-bold text-[#0F1419]">
+            <div className="rounded-2xl border border-[#E4E4DE] bg-white px-6 py-16 text-center">
+              <h2 className="font-display text-lg font-bold text-[#0B0D11]">
                 No events match these filters
               </h2>
-              <p className="mx-auto mt-2 max-w-md text-sm text-[#5C636E]">
+              <p className="mx-auto mt-2 max-w-md text-sm text-[#575B66]">
                 Try clearing a date window, price cap, or category filter to view more upcoming schedules.
               </p>
               <Link
                 href="/discover"
-                className="mt-5 inline-flex h-10 items-center justify-center rounded-lg bg-[#0F1419] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#D94E28]"
+                className="mt-5 inline-flex h-10 items-center justify-center whitespace-nowrap rounded-lg bg-[#0B0D11] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#E24A22]"
               >
                 Reset all filters
               </Link>
@@ -592,11 +618,11 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
           )}
 
           {result && result.total > result.pageSize ? (
-            <div className="rounded-xl border border-[#E6E3DC] bg-white px-5 py-4">
+            <div className="rounded-xl border border-[#E4E4DE] bg-white px-5 py-4">
               <PaginationControls
                 className="mt-0 w-full"
-                summaryClassName="font-mono text-xs text-[#5C636E] tabular-nums"
-                linkClassName="h-9 rounded-lg border-[#E6E3DC] px-4 font-semibold text-[#0F1419] transition-colors hover:border-[#0F1419] hover:bg-[#FAF9F6]"
+                summaryClassName="font-mono text-xs text-[#575B66] tabular-nums"
+                linkClassName="h-9 rounded-lg border-[#E4E4DE] px-4 font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] hover:bg-[#F8F8F6]"
                 previousHref={previousPageHref}
                 nextHref={nextPageHref}
                 disablePrevious={result.page <= 1}
@@ -606,9 +632,9 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
             </div>
           ) : null}
 
-          <section className="flex flex-col justify-between gap-6 rounded-xl border border-[#0F1419]/10 bg-[#0F1419] p-7 text-white sm:flex-row sm:items-center">
+          <section className="flex flex-col justify-between gap-6 rounded-2xl border border-[#0B0D11]/10 bg-[#0B0D11] p-7 text-white sm:flex-row sm:items-center">
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#FDBA74]">
+              <p className="font-mono text-xs tracking-wider text-[#FF8F66]">
                 For Organizers
               </p>
               <h2 className="mt-1.5 font-display text-xl font-bold tracking-tight text-white">
@@ -620,7 +646,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
             </div>
             <Link
               href="/register"
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#D94E28] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#B83D1C]"
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#E24A22] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C43A16]"
             >
               Create organizer account
               <ArrowRight className="h-4 w-4" aria-hidden="true" />

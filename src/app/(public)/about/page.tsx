@@ -1,6 +1,9 @@
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowRight, CalendarCheck2, Compass, ShieldCheck } from "lucide-react";
+import { MotionReveal, MotionStaggerGrid, MotionStaggerItem } from "@/components/public/motion-primitives";
 import { listDiscoverableEvents } from "@/domains/discovery/service";
+
+export const dynamic = "force-dynamic";
 
 export default async function AboutPage() {
   const discoverSnapshot = await listDiscoverableEvents({
@@ -13,86 +16,98 @@ export default async function AboutPage() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">About The Platform</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          End-to-end workflows for discovery, checkout, event operations, and governance.
-        </p>
-      </header>
+      <MotionReveal>
+        <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-10">
+          <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
+            About Event Empire
+          </p>
+          <h1 className="mt-2.5 max-w-3xl font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
+            End-to-end event infrastructure built for discovery, checkout, and gate reliability.
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#575B66] sm:text-base">
+            The platform unifies attendee discovery, multi-tier ticketing, staff check-in operations, and financial governance in a single auditable ledger.
+          </p>
 
-      <main className="space-y-6">
-        <section>
-          <Card>
-            <CardHeader>
-              <CardTitle>What We Power</CardTitle>
-              <CardDescription>
-                A role-aware workspace that keeps event operations auditable and reliable.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm text-gray-500">
-              <p>
-                The platform connects attendees, organizers, staff, and administrators with shared
-                workflows and clear accountability.
-              </p>
-              {typeof publishedEventCount === "number" ? (
-                <p>
-                  Current discovery index:{" "}
-                  <span className="font-semibold text-gray-900">{publishedEventCount}</span> published or
-                  discoverable events.
-                </p>
-              ) : null}
-            </CardContent>
-          </Card>
+          {typeof publishedEventCount === "number" ? (
+            <div className="mt-6 inline-flex items-center gap-3 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] px-4 py-2.5 text-sm text-[#575B66]">
+              <span>Live discovery index:</span>
+              <span className="font-mono font-bold text-[#0B0D11] tabular-nums">
+                {publishedEventCount} discoverable events
+              </span>
+            </div>
+          ) : null}
         </section>
+      </MotionReveal>
 
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Attendee Experience</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-gray-500">
-              Discover events, reserve tickets, checkout securely, and manage orders and tickets.
-            </CardContent>
-          </Card>
+      <MotionStaggerGrid className="grid gap-5 md:grid-cols-3">
+        <MotionStaggerItem>
+          <article className="flex h-full flex-col rounded-2xl border border-[#E4E4DE] bg-white p-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] text-[#E24A22]">
+              <Compass className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="mt-5 font-display text-lg font-bold text-[#0B0D11]">
+              Attendee Experience
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#575B66]">
+              Discover regional and virtual events with timezone-true schedules, atomic ticket holds, and instant digital passes.
+            </p>
+          </article>
+        </MotionStaggerItem>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Organizer Control</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-gray-500">
-              Author events, configure sessions and ticketing, monitor analytics, and track finance.
-            </CardContent>
-          </Card>
+        <MotionStaggerItem>
+          <article className="flex h-full flex-col rounded-2xl border border-[#E4E4DE] bg-white p-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] text-[#E24A22]">
+              <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="mt-5 font-display text-lg font-bold text-[#0B0D11]">
+              Organizer Control
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#575B66]">
+              Author multi-session programs, manage tiered capacities and phased sales windows, and monitor live ledger settlements.
+            </p>
+          </article>
+        </MotionStaggerItem>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Operational Reliability</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-gray-500">
-              Staff check-in tools, incident workflows, and admin monitoring for trust and safety.
-            </CardContent>
-          </Card>
-        </section>
-      </main>
+        <MotionStaggerItem>
+          <article className="flex h-full flex-col rounded-2xl border border-[#E4E4DE] bg-white p-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] text-[#E24A22]">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="mt-5 font-display text-lg font-bold text-[#0B0D11]">
+              Operational Reliability
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#575B66]">
+              Signed QR validation, offline-resilient gate check-ins, abuse moderation workflows, and role-scoped audit trails.
+            </p>
+          </article>
+        </MotionStaggerItem>
+      </MotionStaggerGrid>
 
-      <section>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Quick Links</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3 text-sm">
-            <Link href="/discover" className="font-medium text-orange-500 hover:text-orange-600">
+      <MotionReveal>
+        <section className="flex flex-col justify-between gap-6 rounded-2xl border border-[#0B0D11]/10 bg-[#0B0D11] p-7 text-white sm:flex-row sm:items-center">
+          <div>
+            <p className="font-mono text-xs tracking-wider text-[#FF8F66]">Get Started</p>
+            <h2 className="mt-1.5 font-display text-xl font-bold tracking-tight text-white">
+              Ready to explore live schedules or launch your own?
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/discover"
+              className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16]"
+            >
               Browse events
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <Link href="/register" className="font-medium text-orange-500 hover:text-orange-600">
-              Create account
-            </Link>
-            <Link href="/contact" className="font-medium text-orange-500 hover:text-orange-600">
+            <Link
+              href="/contact"
+              className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-lg border border-white/20 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+            >
               Contact support
             </Link>
-          </CardContent>
-        </Card>
-      </section>
+          </div>
+        </section>
+      </MotionReveal>
     </div>
   );
 }

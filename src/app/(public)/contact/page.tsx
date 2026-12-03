@@ -1,77 +1,110 @@
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowRight, Handshake, LifeBuoy, ShieldAlert } from "lucide-react";
+import { MotionReveal, MotionStaggerGrid, MotionStaggerItem } from "@/components/public/motion-primitives";
 
 export default function ContactPage() {
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Contact and Support</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Reach product support, partnerships, and operational escalation channels.
-        </p>
-      </header>
-
-      <main className="space-y-6">
-        <section>
-          <Card>
-            <CardHeader>
-              <CardTitle>Support Channels</CardTitle>
-              <CardDescription>Use the right inbox to get the fastest response.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 text-sm text-gray-500 sm:grid-cols-2 xl:grid-cols-3">
-              <article className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                <p className="text-xs uppercase tracking-[0.12em] text-gray-500">General support</p>
-                <p className="mt-2 font-medium text-gray-900">support@event.local</p>
-                <p className="mt-1">Response target: within 1 business day.</p>
-              </article>
-
-              <article className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                <p className="text-xs uppercase tracking-[0.12em] text-gray-500">Partnerships</p>
-                <p className="mt-2 font-medium text-gray-900">partners@event.local</p>
-                <p className="mt-1">Integrations, sponsorships, and platform collaborations.</p>
-              </article>
-
-              <article className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                <p className="text-xs uppercase tracking-[0.12em] text-gray-500">Incident escalation</p>
-                <p className="mt-2 font-medium text-gray-900">incidents@event.local</p>
-                <p className="mt-1">Use for critical payment, check-in, or security disruptions.</p>
-              </article>
-            </CardContent>
-          </Card>
+      <MotionReveal>
+        <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-10">
+          <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
+            Support &amp; Escalation
+          </p>
+          <h1 className="mt-2.5 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
+            Contact our operations desk
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#575B66] sm:text-base">
+            Use the dedicated channel below so attendee, organizer, and security inquiries route directly to the right team.
+          </p>
         </section>
+      </MotionReveal>
 
-        <section>
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Before You Contact Us</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm text-gray-500">
-              <p>Include event id, organization id, and approximate occurrence time when reporting issues.</p>
-              <p>For attendee checkout issues, include your order id or reservation id if available.</p>
-              <p>For organizer/staff issues, switch to the relevant context first to verify permissions.</p>
-            </CardContent>
-          </Card>
+      <MotionStaggerGrid className="grid gap-5 md:grid-cols-3">
+        <MotionStaggerItem>
+          <article className="flex h-full flex-col rounded-2xl border border-[#E4E4DE] bg-white p-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] text-[#E24A22]">
+              <LifeBuoy className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="mt-5 font-mono text-xs uppercase tracking-wider text-[#575B66]">
+              General support
+            </p>
+            <h2 className="mt-1.5 font-display text-lg font-bold text-[#0B0D11]">
+              support@event.local
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#575B66]">
+              Ticketing assistance, account access, and schedule inquiries. Response target: within 1 business day.
+            </p>
+          </article>
+        </MotionStaggerItem>
+
+        <MotionStaggerItem>
+          <article className="flex h-full flex-col rounded-2xl border border-[#E4E4DE] bg-white p-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] text-[#E24A22]">
+              <Handshake className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="mt-5 font-mono text-xs uppercase tracking-wider text-[#575B66]">
+              Partnerships
+            </p>
+            <h2 className="mt-1.5 font-display text-lg font-bold text-[#0B0D11]">
+              partners@event.local
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#575B66]">
+              Regional venue collaborations, payment integrations, and enterprise organizer onboarding.
+            </p>
+          </article>
+        </MotionStaggerItem>
+
+        <MotionStaggerItem>
+          <article className="flex h-full flex-col rounded-2xl border border-[#E4E4DE] bg-white p-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] text-[#E24A22]">
+              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="mt-5 font-mono text-xs uppercase tracking-wider text-[#575B66]">
+              Incident escalation
+            </p>
+            <h2 className="mt-1.5 font-display text-lg font-bold text-[#0B0D11]">
+              incidents@event.local
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#575B66]">
+              Priority channel for live gate check-in disruptions, payment anomalies, or urgent trust reports.
+            </p>
+          </article>
+        </MotionStaggerItem>
+      </MotionStaggerGrid>
+
+      <MotionReveal>
+        <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-8">
+          <h2 className="font-display text-lg font-bold text-[#0B0D11]">
+            Before sending a request
+          </h2>
+          <ul className="mt-4 divide-y divide-[#E4E4DE] text-sm text-[#575B66]">
+            <li className="py-3">
+              Include your event ID, organization ID, and approximate timestamp when reporting an operational issue.
+            </li>
+            <li className="py-3">
+              For attendee checkout or refund inquiries, attach your order or reservation reference ID.
+            </li>
+            <li className="py-3">
+              For organizer or gate staff questions, switch to the active workspace context first to verify permissions.
+            </li>
+          </ul>
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[#E4E4DE] pt-5">
+            <Link
+              href="/discover"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B0D11] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#E24A22]"
+            >
+              Browse events
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex h-10 items-center rounded-lg border border-[#E4E4DE] bg-[#F8F8F6] px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]"
+            >
+              Sign in to workspace
+            </Link>
+          </div>
         </section>
-      </main>
-
-      <section>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Quick Navigation</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3 text-sm">
-            <Link href="/discover" className="font-medium text-orange-500 hover:text-orange-600">
-              Discover events
-            </Link>
-            <Link href="/login" className="font-medium text-orange-500 hover:text-orange-600">
-              Sign in
-            </Link>
-            <Link href="/about" className="font-medium text-orange-500 hover:text-orange-600">
-              About platform
-            </Link>
-          </CardContent>
-        </Card>
-      </section>
+      </MotionReveal>
     </div>
   );
 }

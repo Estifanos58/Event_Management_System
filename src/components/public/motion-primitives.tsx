@@ -14,7 +14,9 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import heroEventBannerImg from "@/assets/images/hero_event_banner_1796297048480.jpg";
+import { EventCoverImage } from "@/components/public/event-cover-image";
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -197,6 +199,18 @@ export function MotionMetricCounter({
   );
 }
 
+export type HeroSpotlightItem = {
+  id: string;
+  title: string;
+  category: string | null;
+  region: string;
+  venueLabel: string;
+  schedule: string;
+  priceLabel: string;
+  coverImageUrl: string | null;
+  href: string;
+};
+
 export function HeroKineticStage({
   liveCount,
   regionCount,
@@ -204,6 +218,7 @@ export function HeroKineticStage({
   featuredRegion,
   featuredSchedule,
   featuredHref,
+  featuredItems = [],
 }: {
   liveCount: number;
   regionCount: number;
@@ -211,6 +226,7 @@ export function HeroKineticStage({
   featuredRegion: string;
   featuredSchedule: string;
   featuredHref: string;
+  featuredItems?: HeroSpotlightItem[];
 }) {
   const prefersReducedMotion = useReducedMotion();
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -218,8 +234,8 @@ export function HeroKineticStage({
     target: stageRef,
     offset: ["start start", "end start"],
   });
-  const scrollImageY = useTransform(scrollYProgress, [0, 1], [0, 34]);
-  const scrollImageScale = useTransform(scrollYProgress, [0, 1], [1.05, 1.12]);
+  const scrollImageY = useTransform(scrollYProgress, [0, 1], [0, 32]);
+  const scrollImageScale = useTransform(scrollYProgress, [0, 1], [1.04, 1.11]);
 
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
@@ -228,8 +244,33 @@ export function HeroKineticStage({
 
   const imageX = useTransform(springX, [-0.5, 0.5], [-10, 10]);
   const imageY = useTransform(springY, [-0.5, 0.5], [-8, 8]);
-  const vectorX = useTransform(springX, [-0.5, 0.5], [18, -18]);
-  const vectorY = useTransform(springY, [-0.5, 0.5], [14, -14]);
+  const vectorX = useTransform(springX, [-0.5, 0.5], [16, -16]);
+  const vectorY = useTransform(springY, [-0.5, 0.5], [12, -12]);
+
+  const spotlights: HeroSpotlightItem[] =
+    featuredItems.length > 0
+      ? featuredItems.slice(0, 3).map((item, idx) => ({
+          ...item,
+          coverImageUrl: idx === 0 ? heroEventBannerImg.src : item.coverImageUrl ?? heroEventBannerImg.src,
+        }))
+      : [
+          {
+            id: "default-spotlight",
+            title: featuredTitle,
+            category: "Featured",
+            region: featuredRegion,
+            venueLabel: featuredRegion,
+            schedule: featuredSchedule,
+            priceLabel: "Open registration",
+            coverImageUrl: heroEventBannerImg.src,
+            href: featuredHref,
+          },
+        ];
+
+  const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const safeIndex = Math.min(spotlightIndex, spotlights.length - 1);
+  const activeSpotlight = spotlights[safeIndex] ?? spotlights[0];
+  const stageImageSrc = activeSpotlight.coverImageUrl ?? heroEventBannerImg.src;
 
   return (
     <motion.div
@@ -247,110 +288,156 @@ export function HeroKineticStage({
         pointerX.set(0);
         pointerY.set(0);
       }}
-      className="group relative flex h-full min-h-[390px] flex-col justify-between overflow-hidden rounded-2xl border border-[#0B0D11]/12 bg-[#0B0D11] shadow-md"
+      className="group relative flex h-full min-h-[430px] flex-col justify-between overflow-hidden rounded-2xl border border-[#0B0D11]/14 bg-[#0B0D11] shadow-md lg:min-h-[480px]"
     >
       <motion.div
         style={{ x: imageX, y: scrollImageY, scale: scrollImageScale }}
         className="absolute inset-0"
       >
         <motion.div style={{ y: imageY }} className="h-full w-full">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/hero-gathering.jpg"
-            alt="Sunlit architectural conference hall and outdoor amphitheater"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
+          <EventCoverImage
+            key={stageImageSrc}
+            src={stageImageSrc}
+            category={activeSpotlight.category}
+            alt={activeSpotlight.title}
+            className="h-full w-full object-cover transition-transform duration-700 ease-out"
           />
         </motion.div>
-        <div className="absolute inset-0 bg-linear-to-t from-[#0B0D11]/92 via-[#0B0D11]/35 to-[#0B0D11]/15" />
+        <div className="absolute inset-0 bg-linear-to-t from-[#0B0D11] via-[#0B0D11]/55 to-[#0B0D11]/25" />
       </motion.div>
 
       <motion.svg
         aria-hidden="true"
-        viewBox="0 0 640 420"
+        viewBox="0 0 640 460"
         fill="none"
         style={{ x: vectorX, y: vectorY }}
         className="pointer-events-none absolute inset-0 h-full w-full opacity-60"
       >
         <motion.circle
-          cx="500"
-          cy="108"
-          r="94"
+          cx="504"
+          cy="112"
+          r="88"
           stroke="#F8F8F6"
-          strokeOpacity="0.28"
+          strokeOpacity="0.26"
           strokeWidth="1"
           strokeDasharray="6 8"
           animate={prefersReducedMotion ? undefined : { rotate: 360 }}
           transition={{ duration: 48, ease: "linear", repeat: Infinity }}
-          style={{ originX: "500px", originY: "108px" }}
+          style={{ originX: "504px", originY: "112px" }}
         />
         <motion.circle
-          cx="500"
-          cy="108"
-          r="142"
+          cx="504"
+          cy="112"
+          r="134"
           stroke="#E24A22"
-          strokeOpacity="0.58"
+          strokeOpacity="0.56"
           strokeWidth="1.25"
-          strokeDasharray="16 24"
+          strokeDasharray="14 22"
           animate={prefersReducedMotion ? undefined : { rotate: -360 }}
           transition={{ duration: 64, ease: "linear", repeat: Infinity }}
-          style={{ originX: "500px", originY: "108px" }}
+          style={{ originX: "504px", originY: "112px" }}
         />
-        <motion.line
+        <line
           x1="44"
-          y1="70"
-          x2="288"
-          y2="70"
+          y1="72"
+          x2="260"
+          y2="72"
           stroke="#F8F8F6"
-          strokeOpacity="0.34"
+          strokeOpacity="0.28"
           strokeWidth="1"
-          initial={{ scaleX: 0.25 }}
-          animate={{ scaleX: 1 }}
-          transition={{ duration: 0.85, delay: 0.15, ease: EASE_OUT_EXPO }}
-          style={{ originX: "44px" }}
         />
-        <circle cx="500" cy="108" r="3" fill="#E24A22" />
+        <circle cx="504" cy="112" r="3" fill="#E24A22" />
       </motion.svg>
 
-      <div className="relative z-10 flex items-center justify-between gap-4 p-6 text-xs font-medium text-[#F8F8F6]/85">
-        <span className="font-mono text-[11px] tracking-wider text-white/80">
-          Schedule Index
-        </span>
-        <span className="font-mono tabular-nums text-[#F8F8F6]/90">
-          {liveCount} upcoming · {regionCount} hubs
-        </span>
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 p-6 text-xs font-medium text-[#F8F8F6]/90">
+        <div>
+          <span className="font-mono text-[11px] tracking-wider text-white/80">
+            Featured Program
+          </span>
+          <span className="ml-3 font-mono tabular-nums text-white/65">
+            {liveCount} live · {regionCount} hubs
+          </span>
+        </div>
+
+        {spotlights.length > 1 ? (
+          <div
+            role="tablist"
+            aria-label="Hero spotlight selector"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B0D11]/65 p-1 backdrop-blur-sm"
+          >
+            {spotlights.map((item, idx) => {
+              const selected = idx === safeIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-label={`Spotlight ${idx + 1}: ${item.title}`}
+                  onClick={() => setSpotlightIndex(idx)}
+                  className={`relative h-7 rounded-md px-2.5 font-mono text-[11px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
+                    selected ? "text-[#0B0D11]" : "text-white/75 hover:text-white"
+                  }`}
+                >
+                  {selected ? (
+                    <motion.span
+                      layoutId="hero-stage-tab"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-md bg-white"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="relative z-10 font-semibold">
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
-      <motion.div
-        initial={{ y: 10 }}
-        animate={{ y: 0 }}
-        transition={{ duration: 0.48, delay: 0.16, ease: EASE_OUT_EXPO }}
-        className="relative z-10 border-t border-white/15 bg-[#0B0D11]/72 p-6 backdrop-blur-md"
-      >
-        <p className="font-mono text-[11px] tracking-wider text-[#FF8F66]">
-          Highlighted Gathering
-        </p>
-        <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold leading-snug text-white">
-              {featuredTitle}
-            </h2>
-            <p className="mt-1 text-xs text-white/75 tabular-nums">
-              {featuredSchedule} · {featuredRegion}
-            </p>
-          </div>
-          <Link
-            href={featuredHref}
-            className="group/btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#F8F8F6] px-3.5 text-xs font-semibold text-[#0B0D11] transition-colors duration-150 hover:bg-[#E24A22] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+      <div className="relative z-10 border-t border-white/15 bg-[#0B0D11]/82 p-6 backdrop-blur-md">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeSpotlight.id}
+            initial={prefersReducedMotion ? undefined : { opacity: 0, y: 8 }}
+            animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
           >
-            Inspect event
-            <ArrowUpRight
-              className="h-3.5 w-3.5 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5"
-              aria-hidden="true"
-            />
-          </Link>
-        </div>
-      </motion.div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <p className="font-mono text-[11px] tracking-wider text-[#FF8F66]">
+                {activeSpotlight.category ?? "Event"} · {activeSpotlight.region}
+              </p>
+              <span className="font-mono text-xs font-semibold text-white/90 tabular-nums">
+                {activeSpotlight.priceLabel}
+              </span>
+            </div>
+
+            <div className="mt-2.5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="line-clamp-2 font-display text-xl font-bold leading-snug text-white">
+                  {activeSpotlight.title}
+                </h2>
+                <p className="mt-1.5 text-xs text-white/75 tabular-nums">
+                  {activeSpotlight.schedule} · {activeSpotlight.venueLabel}
+                </p>
+              </div>
+              <Link
+                href={activeSpotlight.href}
+                className="group/btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#F8F8F6] px-4 text-xs font-semibold text-[#0B0D11] transition-colors duration-150 hover:bg-[#E24A22] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+              >
+                Inspect event
+                <ArrowUpRight
+                  className="h-3.5 w-3.5 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </motion.div>
   );
 }
@@ -402,92 +489,239 @@ const OPERATIONS_PHASES = [
     id: "holds",
     number: "01",
     title: "Concurrent Ticket Holds",
+    kicker: "Inventory Integrity",
     summary:
-      "Atomic inventory reservations lock seats per tier during checkout with idempotent payment processing and automatic expiry release.",
+      "Atomic tier reservations lock seats per checkout attempt with a 10-minute hold window and automatic release of abandoned carts.",
+    highlights: [
+      "Per-ticket-class capacity enforcement",
+      "Partial unique constraints prevent double holds",
+    ],
     metrics: [
       { label: "Hold window", value: "10 min TTL" },
+      { label: "Concurrency", value: "Atomic locks" },
+      { label: "Waitlist", value: "Auto-notified" },
+    ],
+  },
+  {
+    id: "payments",
+    number: "02",
+    title: "Idempotent Checkout",
+    kicker: "Payment Reliability",
+    summary:
+      "Verified provider webhooks, deduplicated payment attempts, and guarded refund limits protect completed orders from race conditions.",
+    highlights: [
+      "HMAC-SHA256 provider callback verification",
+      "Concurrent refund balance protection",
+    ],
+    metrics: [
       { label: "Deduplication", value: "Idempotent keys" },
+      { label: "Refund guard", value: "Locked balance" },
+      { label: "Webhooks", value: "Signed & retried" },
     ],
   },
   {
     id: "gates",
-    number: "02",
-    title: "Gate & Offline Sync",
+    number: "03",
+    title: "Signed QR & Offline Gates",
+    kicker: "Venue Check-In",
     summary:
-      "Cryptographically signed QR verification enforces ticket-class gate permissions and reconciles burst scans seamlessly after offline venue dropouts.",
+      "Cryptographically signed QR tokens validate ticket-class gate permissions instantly and reconcile offline burst scans once connectivity returns.",
+    highlights: [
+      "Gate-level ticket class access matrix",
+      "Deterministic timestamp conflict resolution",
+    ],
     metrics: [
-      { label: "Verification", value: "Signed QR payloads" },
-      { label: "Resilience", value: "Offline queue sync" },
+      { label: "Verification", value: "Signed QR tokens" },
+      { label: "Offline mode", value: "Queue replay sync" },
+      { label: "Duplicates", value: "Instant rejection" },
     ],
   },
   {
     id: "settlements",
-    number: "03",
-    title: "Auditable Settlements",
+    number: "04",
+    title: "Auditable Payout Ledger",
+    kicker: "Financial Governance",
     summary:
-      "Every completed order, platform fee, guarded refund, and payout cycle writes to an immutable organization ledger across regional currencies.",
+      "Every completed order, platform fee, refund, and payout disbursement appends to an immutable organization settlement ledger.",
+    highlights: [
+      "Multi-currency regional organization hubs",
+      "Append-only audit log for every state change",
+    ],
     metrics: [
       { label: "Accounting", value: "Per-event ledger" },
-      { label: "Governance", value: "Audit-logged payouts" },
+      { label: "Compliance", value: "Append-only audit" },
+      { label: "Schedules", value: "Event-timezone" },
     ],
   },
 ] as const;
 
 function OperationsDiagram({ phaseId }: { phaseId: (typeof OPERATIONS_PHASES)[number]["id"] }) {
+  const prefersReducedMotion = useReducedMotion();
+
   if (phaseId === "holds") {
     return (
-      <svg viewBox="0 0 360 150" fill="none" className="h-36 w-full" aria-hidden="true">
-        <rect x="14" y="34" width="92" height="82" rx="10" stroke="rgba(255,255,255,0.22)" />
-        <rect x="134" y="22" width="92" height="106" rx="10" stroke="#E24A22" strokeWidth="1.5" fill="rgba(226,74,34,0.08)" />
-        <rect x="254" y="34" width="92" height="82" rx="10" stroke="rgba(255,255,255,0.22)" />
-        <path d="M106 75H134" stroke="#FF8F66" strokeWidth="1.5" strokeDasharray="4 4" />
-        <path d="M226 75H254" stroke="#FF8F66" strokeWidth="1.5" strokeDasharray="4 4" />
-        <text x="60" y="72" textAnchor="middle" fill="rgba(255,255,255,0.85)" fontSize="11" fontFamily="monospace">Reserve</text>
-        <text x="60" y="88" textAnchor="middle" fill="rgba(255,255,255,0.45)" fontSize="9" fontFamily="monospace">Seat Lock</text>
-        <text x="180" y="70" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">Verify</text>
-        <text x="180" y="88" textAnchor="middle" fill="#FF8F66" fontSize="9" fontFamily="monospace">Idempotent</text>
-        <text x="300" y="72" textAnchor="middle" fill="rgba(255,255,255,0.85)" fontSize="11" fontFamily="monospace">Issue</text>
-        <text x="300" y="88" textAnchor="middle" fill="rgba(255,255,255,0.45)" fontSize="9" fontFamily="monospace">Signed QR</text>
+      <svg viewBox="0 0 460 176" fill="none" className="h-44 w-full" aria-hidden="true">
+        <rect x="20" y="38" width="116" height="98" rx="12" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.02)" />
+        <motion.rect
+          x="172"
+          y="24"
+          width="116"
+          height="126"
+          rx="12"
+          stroke="#E24A22"
+          strokeWidth="1.5"
+          fill="rgba(226,74,34,0.12)"
+          initial={prefersReducedMotion ? undefined : { scale: 0.96 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+        />
+        <rect x="324" y="38" width="116" height="98" rx="12" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.02)" />
+
+        <motion.path
+          d="M136 87H172"
+          stroke="#FF8F66"
+          strokeWidth="1.75"
+          strokeDasharray="4 4"
+          initial={prefersReducedMotion ? undefined : { pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 0.45 }}
+        />
+        <motion.path
+          d="M288 87H324"
+          stroke="#FF8F66"
+          strokeWidth="1.75"
+          strokeDasharray="4 4"
+          initial={prefersReducedMotion ? undefined : { pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 0.45, delay: 0.12 }}
+        />
+        <motion.circle
+          cx="154"
+          cy="87"
+          r="3.5"
+          fill="#FF8F66"
+          animate={prefersReducedMotion ? undefined : { x: [-12, 12, -12] }}
+          transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
+        />
+        <text x="78" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontFamily="monospace">Select Tier</text>
+        <text x="78" y="100" textAnchor="middle" fill="rgba(255,255,255,0.52)" fontSize="10" fontFamily="monospace">Capacity Check</text>
+        <text x="230" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontFamily="monospace">Seat Lock</text>
+        <text x="230" y="96" textAnchor="middle" fill="#FF8F66" fontSize="10" fontFamily="monospace">10:00 TTL</text>
+        <text x="230" y="114" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="9" fontFamily="monospace">Active Hold</text>
+        <text x="382" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontFamily="monospace">Confirm</text>
+        <text x="382" y="100" textAnchor="middle" fill="rgba(255,255,255,0.52)" fontSize="10" fontFamily="monospace">Issue Pass</text>
+      </svg>
+    );
+  }
+
+  if (phaseId === "payments") {
+    return (
+      <svg viewBox="0 0 460 176" fill="none" className="h-44 w-full" aria-hidden="true">
+        <rect x="20" y="34" width="128" height="108" rx="12" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.02)" />
+        <rect x="182" y="34" width="128" height="108" rx="12" stroke="#E24A22" strokeWidth="1.5" fill="rgba(226,74,34,0.1)" />
+        <rect x="344" y="34" width="96" height="108" rx="12" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.02)" />
+        <path d="M148 88H182" stroke="#FF8F66" strokeWidth="1.75" />
+        <path d="M310 88H344" stroke="#FF8F66" strokeWidth="1.75" />
+        <motion.rect
+          x="198"
+          y="108"
+          width="96"
+          height="14"
+          rx="4"
+          fill="rgba(226,74,34,0.28)"
+          initial={prefersReducedMotion ? undefined : { scaleX: 0.2 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
+          style={{ originX: "198px" }}
+        />
+        <text x="84" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">Checkout Key</text>
+        <text x="84" y="96" textAnchor="middle" fill="rgba(255,255,255,0.5)" fontSize="10" fontFamily="monospace">1 Active Attempt</text>
+        <text x="246" y="70" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">HMAC Webhook</text>
+        <text x="246" y="90" textAnchor="middle" fill="#FF8F66" fontSize="10" fontFamily="monospace">Verified Signature</text>
+        <text x="246" y="118" textAnchor="middle" fill="#FFFFFF" fontSize="9" fontFamily="monospace">Guarded Refund</text>
+        <text x="392" y="82" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">Captured</text>
+        <text x="392" y="101" textAnchor="middle" fill="rgba(255,255,255,0.5)" fontSize="10" fontFamily="monospace">Immutable</text>
       </svg>
     );
   }
 
   if (phaseId === "gates") {
     return (
-      <svg viewBox="0 0 360 150" fill="none" className="h-36 w-full" aria-hidden="true">
-        <circle cx="96" cy="75" r="46" stroke="rgba(255,255,255,0.18)" strokeDasharray="5 5" />
-        <circle cx="96" cy="75" r="24" stroke="#E24A22" strokeWidth="1.5" fill="rgba(226,74,34,0.1)" />
-        <path d="M142 75H222" stroke="#FF8F66" strokeWidth="1.5" />
-        <rect x="222" y="34" width="120" height="82" rx="10" stroke="rgba(255,255,255,0.22)" />
-        <line x1="240" y1="62" x2="324" y2="62" stroke="rgba(255,255,255,0.35)" strokeWidth="2" strokeLinecap="round" />
-        <line x1="240" y1="78" x2="306" y2="78" stroke="#E24A22" strokeWidth="2" strokeLinecap="round" />
-        <line x1="240" y1="94" x2="292" y2="94" stroke="rgba(255,255,255,0.22)" strokeWidth="2" strokeLinecap="round" />
-        <text x="96" y="79" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontFamily="monospace">QR</text>
-        <text x="282" y="49" textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="9" fontFamily="monospace">Gate Ledger</text>
+      <svg viewBox="0 0 460 176" fill="none" className="h-44 w-full" aria-hidden="true">
+        <motion.circle
+          cx="114"
+          cy="88"
+          r="54"
+          stroke="rgba(255,255,255,0.22)"
+          strokeDasharray="5 5"
+          animate={prefersReducedMotion ? undefined : { rotate: 360 }}
+          transition={{ duration: 30, ease: "linear", repeat: Infinity }}
+          style={{ originX: "114px", originY: "88px" }}
+        />
+        <circle
+          cx="114"
+          cy="88"
+          r="30"
+          stroke="#E24A22"
+          strokeWidth="1.5"
+          fill="rgba(226,74,34,0.14)"
+        />
+        <motion.path
+          d="M168 88H254"
+          stroke="#FF8F66"
+          strokeWidth="1.75"
+          initial={prefersReducedMotion ? undefined : { pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+        />
+        <rect x="254" y="34" width="182" height="108" rx="12" stroke="rgba(255,255,255,0.22)" fill="rgba(255,255,255,0.02)" />
+        <line x1="278" y1="74" x2="408" y2="74" stroke="rgba(255,255,255,0.35)" strokeWidth="2.5" strokeLinecap="round" />
+        <line x1="278" y1="94" x2="384" y2="94" stroke="#E24A22" strokeWidth="2.5" strokeLinecap="round" />
+        <line x1="278" y1="114" x2="354" y2="114" stroke="rgba(255,255,255,0.25)" strokeWidth="2.5" strokeLinecap="round" />
+        <text x="114" y="92" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">Signed QR</text>
+        <text x="345" y="54" textAnchor="middle" fill="rgba(255,255,255,0.78)" fontSize="10" fontFamily="monospace">Gate &amp; Offline Sync</text>
       </svg>
     );
   }
 
   return (
-    <svg viewBox="0 0 360 150" fill="none" className="h-36 w-full" aria-hidden="true">
-      <path d="M24 114L96 86L164 96L238 46L336 32" stroke="#E24A22" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M24 114L96 86L164 96L238 46L336 32V126H24V114Z" fill="rgba(226,74,34,0.12)" />
-      <line x1="24" y1="126" x2="336" y2="126" stroke="rgba(255,255,255,0.2)" />
-      <circle cx="96" cy="86" r="3.5" fill="#FFFFFF" />
-      <circle cx="164" cy="96" r="3.5" fill="#FFFFFF" />
-      <circle cx="238" cy="46" r="3.5" fill="#FFFFFF" />
-      <circle cx="336" cy="32" r="4.5" fill="#E24A22" />
+    <svg viewBox="0 0 460 176" fill="none" className="h-44 w-full" aria-hidden="true">
+      <path
+        d="M32 132L122 98L212 108L310 52L426 36V144H32V132Z"
+        fill="rgba(226,74,34,0.14)"
+      />
+      <motion.path
+        d="M32 132L122 98L212 108L310 52L426 36"
+        stroke="#E24A22"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        initial={prefersReducedMotion ? undefined : { pathLength: 0 }}
+        animate={{ pathLength: 1 }}
+        transition={{ duration: 0.75, ease: EASE_OUT_EXPO }}
+      />
+      <line x1="32" y1="144" x2="426" y2="144" stroke="rgba(255,255,255,0.2)" />
+      <circle cx="122" cy="98" r="4" fill="#FFFFFF" />
+      <circle cx="212" cy="108" r="4" fill="#FFFFFF" />
+      <circle cx="310" cy="52" r="4" fill="#FFFFFF" />
+      <circle cx="426" cy="36" r="5" fill="#E24A22" />
+      <text x="32" y="28" fill="rgba(255,255,255,0.65)" fontSize="10" fontFamily="monospace">Gross Sales → Net Settlement</text>
     </svg>
   );
 }
 
 export function OperationsInteractiveShowcase() {
+  const prefersReducedMotion = useReducedMotion();
   const [activeId, setActiveId] = useState<(typeof OPERATIONS_PHASES)[number]["id"]>("holds");
   const activePhase = OPERATIONS_PHASES.find((phase) => phase.id === activeId) ?? OPERATIONS_PHASES[0];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[0.92fr_1.08fr]">
-      <div className="flex flex-col divide-y divide-white/10 border-y border-white/10" role="tablist" aria-label="Operational workflow stages">
+    <div className="grid gap-8 lg:grid-cols-[0.86fr_1.14fr] lg:items-stretch">
+      <div
+        className="flex flex-col divide-y divide-white/10 border-y border-white/10"
+        role="tablist"
+        aria-label="Operational workflow stages"
+      >
         {OPERATIONS_PHASES.map((phase) => {
           const isActive = phase.id === activeId;
           return (
@@ -497,8 +731,10 @@ export function OperationsInteractiveShowcase() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveId(phase.id)}
-              className={`group relative flex items-start gap-4 px-4 py-5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
-                isActive ? "bg-white/[0.05] text-white" : "text-white/65 hover:bg-white/[0.025] hover:text-white"
+              className={`group relative flex flex-1 items-start gap-4 px-5 py-5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
+                isActive
+                  ? "bg-white/[0.06] text-white"
+                  : "text-white/65 hover:bg-white/[0.03] hover:text-white"
               }`}
             >
               {isActive ? (
@@ -509,14 +745,28 @@ export function OperationsInteractiveShowcase() {
                   aria-hidden="true"
                 />
               ) : null}
-              <span className={`font-mono text-xs pt-0.5 tabular-nums ${isActive ? "text-[#FF8F66]" : "text-white/40"}`}>
+              <span
+                className={`pt-0.5 font-mono text-xs tabular-nums ${
+                  isActive ? "text-[#FF8F66]" : "text-white/40"
+                }`}
+              >
                 {phase.number}.
               </span>
-              <div className="min-w-0">
-                <p className="font-display text-base font-bold tracking-tight">
-                  {phase.title}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-white/60 line-clamp-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-base font-bold tracking-tight">
+                    {phase.title}
+                  </p>
+                  <ArrowRight
+                    className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                      isActive
+                        ? "translate-x-0 text-[#FF8F66]"
+                        : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-60"
+                    }`}
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/65">
                   {phase.summary}
                 </p>
               </div>
@@ -525,34 +775,55 @@ export function OperationsInteractiveShowcase() {
         })}
       </div>
 
-      <div className="relative overflow-hidden rounded-2xl border border-white/12 bg-white/[0.035] p-6 sm:p-7">
-        <AnimatePresence mode="wait">
+      <div className="relative overflow-hidden rounded-2xl border border-white/12 bg-[#12151D] p-6 sm:p-8">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activePhase.id}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
+            initial={prefersReducedMotion ? undefined : { opacity: 0, y: 10 }}
+            animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
             className="flex h-full flex-col justify-between gap-6"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
-              <span className="font-mono text-xs text-[#FF8F66] tabular-nums">
-                Stage {activePhase.number}
-              </span>
-              <span className="text-xs font-medium text-white/65">
-                {activePhase.title}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+              <div>
+                <p className="font-mono text-xs text-[#FF8F66] tabular-nums">
+                  Stage {activePhase.number} · {activePhase.kicker}
+                </p>
+                <h3 className="mt-1 font-display text-xl font-bold text-white">
+                  {activePhase.title}
+                </h3>
+              </div>
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-white/80 transition-colors hover:text-[#FF8F66]"
+              >
+                Open organizer tools
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#0B0D11]/60 p-4">
+            <div className="rounded-xl border border-white/10 bg-[#0B0D11]/70 p-4 sm:p-5">
               <OperationsDiagram phaseId={activePhase.id} />
             </div>
 
-            <div>
-              <p className="text-sm leading-relaxed text-white/80">
-                {activePhase.summary}
-              </p>
-              <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/10 pt-4">
+            <div className="space-y-5">
+              <ul className="grid gap-2.5 sm:grid-cols-2">
+                {activePhase.highlights.map((highlight) => (
+                  <li
+                    key={highlight}
+                    className="flex items-start gap-2 text-xs leading-relaxed text-white/80"
+                  >
+                    <CheckCircle2
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E24A22]"
+                      aria-hidden="true"
+                    />
+                    <span>{highlight}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="grid grid-cols-3 gap-4 border-t border-white/10 pt-5">
                 {activePhase.metrics.map((metric) => (
                   <div key={metric.label}>
                     <p className="text-xs text-white/50">{metric.label}</p>

@@ -1,13 +1,31 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calendar, Clock3, MapPin, Star, Wifi } from "lucide-react";
+import {
+  ArrowUpRight,
+  Calendar,
+  Clock3,
+  Globe,
+  MapPin,
+  ShieldAlert,
+  Star,
+} from "lucide-react";
 import { EventFeedbackPanel } from "@/components/attendee/event-feedback-panel";
 import { ReportTargetButton } from "@/components/moderation/report-target-button";
+import {
+  EventBookingSidebar,
+  EventDetailHero,
+  EventGalleryShowcase,
+  type BookingTierItem,
+} from "@/components/public/event-detail-interactive";
+import {
+  MotionReveal,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from "@/components/public/motion-primitives";
 import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { getDiscoverableEventDetail } from "@/domains/discovery/service";
 
-const FALLBACK_EVENT_COVER =
-  "https://images.unsplash.com/photo-1511578314322-379afb476865?w=1200&auto=format&fit=crop&q=70";
+export const dynamic = "force-dynamic";
 
 function formatDateTime(dateIso: string, timezone: string) {
   return formatDateTimeInTimezone(dateIso, timezone);
@@ -41,225 +59,318 @@ export default async function DiscoverEventDetailPage({
     notFound();
   }
 
-  const heroImage = detail.coverImageUrl ?? detail.galleryImages[0] ?? FALLBACK_EVENT_COVER;
+  const bookingTiers: BookingTierItem[] = detail.ticketClasses.map((ticketClass) => ({
+    id: ticketClass.id,
+    name: ticketClass.name,
+    type: ticketClass.type,
+    priceLabel: formatMoney(ticketClass.price, ticketClass.currency),
+    capacity: ticketClass.capacity,
+    salesWindowLabel: `${formatDateTime(ticketClass.salesStartAt, detail.timezone)} - ${formatDateTime(
+      ticketClass.salesEndAt,
+      detail.timezone,
+    )}`,
+  }));
+
+  const locationSummary =
+    detail.venueMode === "VIRTUAL"
+      ? "Virtual broadcast"
+      : detail.venueName ?? detail.venueAddress ?? "Venue to be announced";
 
   return (
-    <div className="space-y-6">
-      <section className="relative h-[320px] overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 shadow-sm">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={heroImage} alt={detail.title} className="h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-orange-200">
-            {detail.category ? `${detail.category} / ` : ""}
-            {detail.venueMode} / {detail.organizer.region}
-          </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight">{detail.title}</h1>
-          <p className="mt-2 text-sm text-white/85">
-            {detail.organizer.name} · {formatDateTime(detail.startAt, detail.timezone)}
-          </p>
-        </div>
-      </section>
+    <div className="space-y-8">
+      <EventDetailHero
+        title={detail.title}
+        category={detail.category}
+        venueMode={detail.venueMode}
+        region={detail.organizer.region}
+        organizerName={detail.organizer.name}
+        formattedSchedule={formatDateTime(detail.startAt, detail.timezone)}
+        availabilityLabel={detail.availability.displayLabel}
+        ratingAverage={detail.feedbackSummary.ratingAverage}
+        ratingCount={detail.feedbackSummary.ratingCount}
+        coverImageUrl={detail.coverImageUrl ?? detail.galleryImages[0] ?? null}
+      />
 
-      <section className="grid gap-4 lg:grid-cols-3">
-        <article className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:col-span-2">
-          <h2 className="text-lg font-semibold text-gray-900">Event Overview</h2>
-          <p className="mt-3 text-sm text-gray-500">{detail.description ?? "No description provided."}</p>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">
-                <Calendar className="h-4 w-4" /> Starts
-              </p>
-              <p className="mt-1 text-sm font-medium text-gray-900">{formatDateTime(detail.startAt, detail.timezone)}</p>
-            </div>
-
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">
-                <Clock3 className="h-4 w-4" /> Ends
-              </p>
-              <p className="mt-1 text-sm font-medium text-gray-900">{formatDateTime(detail.endAt, detail.timezone)}</p>
-            </div>
-
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">
-                <MapPin className="h-4 w-4" /> Location
-              </p>
-              <p className="mt-1 text-sm font-medium text-gray-900">
-                {detail.venueMode === "VIRTUAL"
-                  ? "Virtual event"
-                  : detail.venueName ?? detail.venueAddress ?? "Venue details to be announced"}
-              </p>
-              {detail.venueAddress ? (
-                <p className="mt-1 text-xs text-gray-500">{detail.venueAddress}</p>
-              ) : null}
-            </div>
-
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">
-                <Wifi className="h-4 w-4" /> Timezone
-              </p>
-              <p className="mt-1 text-sm font-medium text-gray-900">{detail.timezone}</p>
-              {detail.virtualMeetingUrl ? (
-                <a
-                  href={detail.virtualMeetingUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-flex text-xs font-semibold text-orange-500 hover:text-orange-600"
-                >
-                  Virtual access details
-                </a>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Link
-              href={`/attendee/checkout/${detail.id}`}
-              className="inline-flex h-10 items-center rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
-            >
-              Reserve tickets
-            </Link>
-            <ReportTargetButton
-              eventId={detail.id}
-              targetType="EVENT"
-              targetId={detail.id}
-              targetLabel={detail.title}
-              triggerLabel="Report event"
-            />
-            <ReportTargetButton
-              eventId={detail.id}
-              targetType="ORGANIZER"
-              targetId={detail.organizer.id}
-              targetLabel={detail.organizer.name}
-              triggerLabel="Report organizer"
-            />
-            <Link href="/discover" className="text-sm font-medium text-orange-500 hover:text-orange-600">
-              Back to discover
-            </Link>
-          </div>
-        </article>
-
-        <aside className="space-y-4">
-          <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-gray-500">
-              Availability
-            </h3>
-            <p className="mt-2 text-lg font-semibold text-gray-900">{detail.availability.displayLabel}</p>
-            <ul className="mt-3 space-y-1 text-sm text-gray-500">
-              <li>Capacity: {detail.availability.totalCapacity ?? "Unbounded"}</li>
-              <li>Sold tickets: {detail.availability.soldTickets}</li>
-              <li>Active holds: {detail.availability.activeHolds}</li>
-              <li>
-                Remaining: {detail.availability.remainingTickets ?? "Not tracked"}
-              </li>
-            </ul>
-          </article>
-
-          <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-gray-500">
-              Reputation
-            </h3>
-            <p className="mt-2 flex items-center gap-2 text-lg font-semibold text-gray-900">
-              <Star className="h-5 w-5 text-orange-500" />
-              {detail.feedbackSummary.ratingAverage.toFixed(1)} / 5
+      <MotionReveal>
+        <section
+          aria-label="Key event logistics"
+          className="grid divide-y divide-[#E4E4DE] rounded-2xl border border-[#E4E4DE] bg-white sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4"
+        >
+          <div className="p-5 sm:p-6">
+            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#575B66]">
+              <Calendar className="h-3.5 w-3.5 text-[#E24A22]" aria-hidden="true" />
+              Starts
             </p>
-            <ul className="mt-3 space-y-1 text-sm text-gray-500">
-              <li>Ratings: {detail.feedbackSummary.ratingCount}</li>
-              <li>Event score: {detail.reputation.eventReputationScore.toFixed(2)}</li>
-              <li>Organizer score: {detail.reputation.organizerReputationScore.toFixed(2)}</li>
-              <li>Attendance rate: {detail.reputation.attendanceRate.toFixed(1)}%</li>
-            </ul>
-          </article>
-        </aside>
-      </section>
-
-      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-gray-900">Event Sessions</h2>
-        {detail.sessions.length === 0 ? (
-          <p className="mt-2 text-sm text-gray-500">No sessions have been scheduled for this event yet.</p>
-        ) : (
-          <div className="mt-4 space-y-2">
-            {detail.sessions.map((session) => (
-              <article key={session.id} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                <p className="text-sm font-semibold text-gray-900">{session.title}</p>
-                <p className="mt-1 text-xs text-gray-500">
-                  {formatDateTime(session.startAt, detail.timezone)} - {formatDateTime(session.endAt, detail.timezone)}
-                </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  Room: {session.room ?? "Main stage / TBA"}
-                </p>
-              </article>
-            ))}
+            <p className="mt-2 font-display text-sm font-bold text-[#0B0D11] tabular-nums">
+              {formatDateTime(detail.startAt, detail.timezone)}
+            </p>
           </div>
-        )}
-      </section>
 
-      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-gray-900">Event Gallery</h2>
-        {detail.galleryImages.length === 0 ? (
-          <p className="mt-2 text-sm text-gray-500">No gallery images provided for this event.</p>
-        ) : (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {detail.galleryImages.map((imageUrl, index) => (
-              <div key={`${imageUrl}:${index}`} className="overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imageUrl}
-                  alt={`${detail.title} gallery ${index + 1}`}
-                  className="aspect-video h-full w-full object-cover"
-                />
+          <div className="p-5 sm:p-6">
+            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#575B66]">
+              <Clock3 className="h-3.5 w-3.5 text-[#E24A22]" aria-hidden="true" />
+              Ends
+            </p>
+            <p className="mt-2 font-display text-sm font-bold text-[#0B0D11] tabular-nums">
+              {formatDateTime(detail.endAt, detail.timezone)}
+            </p>
+          </div>
+
+          <div className="p-5 sm:border-t sm:border-[#E4E4DE] sm:p-6 lg:border-t-0">
+            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#575B66]">
+              <MapPin className="h-3.5 w-3.5 text-[#E24A22]" aria-hidden="true" />
+              Location
+            </p>
+            <p className="mt-2 font-display text-sm font-bold text-[#0B0D11]">
+              {locationSummary}
+            </p>
+            {detail.venueAddress ? (
+              <p className="mt-0.5 truncate text-xs text-[#575B66]">{detail.venueAddress}</p>
+            ) : null}
+          </div>
+
+          <div className="p-5 sm:border-t sm:border-[#E4E4DE] sm:p-6 lg:border-t-0">
+            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#575B66]">
+              <Globe className="h-3.5 w-3.5 text-[#E24A22]" aria-hidden="true" />
+              Timezone &amp; Format
+            </p>
+            <p className="mt-2 font-mono text-sm font-bold text-[#0B0D11] tabular-nums">
+              {detail.timezone}
+            </p>
+            <p className="mt-0.5 text-xs capitalize text-[#575B66]">
+              {detail.venueMode.toLowerCase()} format · {detail.organizer.region}
+            </p>
+          </div>
+        </section>
+      </MotionReveal>
+
+      <div className="grid gap-8 lg:grid-cols-[1.55fr_1fr] lg:items-start">
+        <div className="space-y-8">
+          <MotionReveal>
+            <article className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4DE] pb-4">
+                <div>
+                  <p className="font-mono text-xs text-[#E24A22]">Briefing</p>
+                  <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#0B0D11]">
+                    About this gathering
+                  </h2>
+                </div>
+                <Link
+                  href={`/discover${
+                    detail.category ? `?category=${encodeURIComponent(detail.category)}` : ""
+                  }`}
+                  className="text-xs font-semibold text-[#575B66] transition-colors hover:text-[#0B0D11]"
+                >
+                  More in {detail.category ?? "directory"} →
+                </Link>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
 
-      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-gray-900">Ticket Classes</h2>
-        <ul className="mt-3 space-y-3 text-sm text-gray-500">
-          {detail.ticketClasses.length === 0 ? (
-            <li>No ticket classes available.</li>
-          ) : (
-            detail.ticketClasses.map((ticketClass) => (
-              <li key={ticketClass.id} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-gray-900">
-                    {ticketClass.name} ({ticketClass.type})
-                  </p>
-                  <p className="text-sm font-semibold text-gray-900">
-                    {formatMoney(ticketClass.price, ticketClass.currency)}
+              <p className="mt-5 max-w-prose text-sm leading-7 text-[#575B66] sm:text-base">
+                {detail.description ??
+                  "Full schedule, curated sessions, and ticket tier details are listed below."}
+              </p>
+
+              {detail.virtualMeetingUrl ? (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#E4E4DE] pt-5">
+                  <div>
+                    <p className="font-display text-sm font-bold text-[#0B0D11]">
+                      Online stream &amp; remote access
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#575B66]">
+                      Direct access link published by {detail.organizer.name}.
+                    </p>
+                  </div>
+                  <a
+                    href={detail.virtualMeetingUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E4E4DE] bg-[#F8F8F6] px-3.5 text-xs font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] hover:bg-white"
+                  >
+                    Open access link
+                    <ArrowUpRight className="h-3.5 w-3.5 text-[#E24A22]" aria-hidden="true" />
+                  </a>
+                </div>
+              ) : null}
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E4DE] pt-5">
+                <div className="flex items-center gap-2 text-xs text-[#575B66]">
+                  <ShieldAlert className="h-4 w-4 text-[#575B66]" aria-hidden="true" />
+                  <span>Trust &amp; moderation tools</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ReportTargetButton
+                    eventId={detail.id}
+                    targetType="EVENT"
+                    targetId={detail.id}
+                    targetLabel={detail.title}
+                    triggerLabel="Report event"
+                    triggerClassName="h-8 rounded-lg border-[#E4E4DE] bg-[#F8F8F6] text-xs font-medium text-[#0B0D11] hover:border-[#0B0D11] hover:bg-white"
+                  />
+                  <ReportTargetButton
+                    eventId={detail.id}
+                    targetType="ORGANIZER"
+                    targetId={detail.organizer.id}
+                    targetLabel={detail.organizer.name}
+                    triggerLabel="Report organizer"
+                    triggerClassName="h-8 rounded-lg border-[#E4E4DE] bg-[#F8F8F6] text-xs font-medium text-[#0B0D11] hover:border-[#0B0D11] hover:bg-white"
+                  />
+                </div>
+              </div>
+            </article>
+          </MotionReveal>
+
+          <MotionReveal>
+            <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-8">
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E4E4DE] pb-4">
+                <div>
+                  <p className="font-mono text-xs text-[#E24A22]">Program</p>
+                  <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#0B0D11]">
+                    Event sessions
+                  </h2>
+                </div>
+                <span className="font-mono text-xs text-[#575B66] tabular-nums">
+                  {detail.sessions.length}{" "}
+                  {detail.sessions.length === 1 ? "session" : "sessions"}
+                </span>
+              </div>
+
+              {detail.sessions.length === 0 ? (
+                <p className="mt-5 text-sm text-[#575B66]">
+                  No individual track sessions have been scheduled for this event yet.
+                </p>
+              ) : (
+                <MotionStaggerGrid className="mt-2 divide-y divide-[#E4E4DE]">
+                  {detail.sessions.map((session, index) => (
+                    <MotionStaggerItem key={session.id}>
+                      <article className="-mx-2 flex flex-col gap-2 rounded-xl px-2 py-4 transition-colors duration-150 hover:bg-[#F8F8F6] sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3.5">
+                          <span className="mt-0.5 font-mono text-xs font-semibold text-[#E24A22] tabular-nums">
+                            {String(index + 1).padStart(2, "0")}.
+                          </span>
+                          <div>
+                            <h3 className="font-display text-sm font-bold text-[#0B0D11]">
+                              {session.title}
+                            </h3>
+                            <p className="mt-1 text-xs text-[#575B66]">
+                              {session.room ?? "Main stage / TBA"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <p className="pl-7 font-mono text-xs text-[#575B66] tabular-nums sm:pl-0 sm:text-right">
+                          {formatDateTime(session.startAt, detail.timezone)}
+                          <span className="block text-[11px] text-[#575B66]/75">
+                            until {formatDateTime(session.endAt, detail.timezone)}
+                          </span>
+                        </p>
+                      </article>
+                    </MotionStaggerItem>
+                  ))}
+                </MotionStaggerGrid>
+              )}
+            </section>
+          </MotionReveal>
+
+          <MotionReveal>
+            <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-8">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[#E4E4DE] pb-4">
+                <div>
+                  <p className="font-mono text-xs text-[#E24A22]">Visuals</p>
+                  <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#0B0D11]">
+                    Venue &amp; atmosphere gallery
+                  </h2>
+                </div>
+                {detail.galleryImages.length > 0 ? (
+                  <span className="font-mono text-xs text-[#575B66] tabular-nums">
+                    {detail.galleryImages.length}{" "}
+                    {detail.galleryImages.length === 1 ? "frame" : "frames"}
+                  </span>
+                ) : null}
+              </div>
+
+              <EventGalleryShowcase
+                images={detail.galleryImages}
+                title={detail.title}
+                category={detail.category}
+              />
+            </section>
+          </MotionReveal>
+
+          <MotionReveal>
+            <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4DE] pb-4">
+                <div>
+                  <p className="font-mono text-xs text-[#E24A22]">Host Reliability</p>
+                  <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#0B0D11]">
+                    {detail.organizer.name}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#575B66]">
+                    Regional hub: {detail.organizer.region}
                   </p>
                 </div>
-                <p className="mt-1 text-xs text-gray-500">Capacity: {ticketClass.capacity}</p>
-                <p className="mt-1 text-xs text-gray-500">
-                  Sales window: {formatDateTime(ticketClass.salesStartAt, detail.timezone)} - {formatDateTime(ticketClass.salesEndAt, detail.timezone)}
-                </p>
-              </li>
-            ))
-          )}
-        </ul>
 
-        <div className="mt-4">
-          <Link
-            href={`/attendee/checkout/${detail.id}`}
-            className="inline-flex h-10 items-center rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
-          >
-            Continue to checkout
-          </Link>
+                <div className="flex items-center gap-2 font-mono text-sm font-bold text-[#0B0D11] tabular-nums">
+                  <Star className="h-4 w-4 fill-[#E24A22] text-[#E24A22]" aria-hidden="true" />
+                  <span>{detail.feedbackSummary.ratingAverage.toFixed(1)} / 5</span>
+                  <span className="text-xs font-normal text-[#575B66]">
+                    ({detail.feedbackSummary.ratingCount})
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-2 grid grid-cols-2 divide-y divide-[#E4E4DE] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                <div className="py-4 sm:pr-4">
+                  <p className="text-xs text-[#575B66]">Event score</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-[#0B0D11] tabular-nums">
+                    {detail.reputation.eventReputationScore.toFixed(2)}
+                  </p>
+                </div>
+                <div className="py-4 pl-4 sm:px-4">
+                  <p className="text-xs text-[#575B66]">Organizer score</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-[#0B0D11] tabular-nums">
+                    {detail.reputation.organizerReputationScore.toFixed(2)}
+                  </p>
+                </div>
+                <div className="py-4 sm:px-4">
+                  <p className="text-xs text-[#575B66]">Attendance rate</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-[#0B0D11] tabular-nums">
+                    {detail.reputation.attendanceRate.toFixed(1)}%
+                  </p>
+                </div>
+                <div className="py-4 pl-4 sm:pl-4">
+                  <p className="text-xs text-[#575B66]">Verified reviews</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-[#0B0D11] tabular-nums">
+                    {detail.feedbackSummary.ratingCount}
+                  </p>
+                </div>
+              </div>
+            </section>
+          </MotionReveal>
+
+          <EventFeedbackPanel
+            eventId={detail.id}
+            initialState={{
+              feedbackSummary: detail.feedbackSummary,
+              feedbackEligibility: detail.feedbackEligibility,
+              entries: detail.feedbackEntries,
+              entryPagination: detail.feedbackEntryPagination,
+              viewerFeedback: detail.viewerFeedback,
+            }}
+          />
         </div>
-      </section>
 
-      <EventFeedbackPanel
-        eventId={detail.id}
-        initialState={{
-          feedbackSummary: detail.feedbackSummary,
-          feedbackEligibility: detail.feedbackEligibility,
-          entries: detail.feedbackEntries,
-          entryPagination: detail.feedbackEntryPagination,
-          viewerFeedback: detail.viewerFeedback,
-        }}
-      />
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <EventBookingSidebar
+            eventId={detail.id}
+            availabilityLabel={detail.availability.displayLabel}
+            totalCapacity={detail.availability.totalCapacity}
+            soldTickets={detail.availability.soldTickets}
+            activeHolds={detail.availability.activeHolds}
+            remainingTickets={detail.availability.remainingTickets}
+            tiers={bookingTiers}
+          />
+        </aside>
+      </div>
     </div>
   );
 }

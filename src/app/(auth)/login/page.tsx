@@ -1,68 +1,129 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { signInAction } from "@/domains/identity/actions";
-import { Mail, Lock } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 export default function LoginPage() {
   const [state, formAction, pending] = useActionState(signInAction, undefined);
+  const [showPassword, setShowPassword] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   return (
     <section>
       <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Sign In</h1>
-        <p className="mt-3 text-sm font-medium text-gray-500">
-          Welcome back. Access your workspace below.
+        <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
+          Account Access
+        </p>
+        <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11]">
+          Sign in
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-[#575B66]">
+          Access your attendee tickets, organizer operations, or gate staff tools.
         </p>
       </header>
 
-      <form action={formAction} className="mt-8 space-y-5">
+      <div className="mt-6 grid grid-cols-2 border-b border-[#E4E4DE] text-sm font-semibold">
+        <span className="border-b-2 border-[#0B0D11] pb-2.5 text-center text-[#0B0D11]">
+          Sign in
+        </span>
+        <Link
+          href="/register"
+          className="pb-2.5 text-center text-[#575B66] transition-colors hover:text-[#0B0D11]"
+        >
+          Create account
+        </Link>
+      </div>
+
+      <form action={formAction} className="mt-6 space-y-5">
         <div>
-          <label className="block text-sm font-semibold text-gray-700">Email Address</label>
-          <div className="relative mt-2 flex items-center">
-            <Mail className="absolute left-3 h-5 w-5 text-gray-400" />
-            <Input
+          <label htmlFor="login-email" className="block text-xs font-semibold text-[#0B0D11]">
+            Email address
+          </label>
+          <div className="relative mt-1.5 flex items-center">
+            <Mail
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#575B66]"
+              aria-hidden="true"
+            />
+            <input
+              id="login-email"
               required
               name="email"
               type="email"
               autoComplete="email"
-              className="bg-gray-50 pl-10"
+              placeholder="name@organization.com"
+              className="h-11 w-full rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] pl-10 pr-3.5 text-sm text-[#0B0D11] placeholder:text-[#575B66]/65 transition-colors focus:border-[#0B0D11] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E24A22]/25"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700">Password</label>
-          <div className="relative mt-2 flex items-center">
-            <Lock className="absolute left-3 h-5 w-5 text-gray-400" />
-            <Input
+          <label htmlFor="login-password" className="block text-xs font-semibold text-[#0B0D11]">
+            Password
+          </label>
+          <div className="relative mt-1.5 flex items-center">
+            <Lock
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#575B66]"
+              aria-hidden="true"
+            />
+            <input
+              id="login-password"
               required
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="current-password"
-              className="bg-gray-50 pl-10"
+              placeholder="Enter your password"
+              className="h-11 w-full rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] pl-10 pr-10 text-sm text-[#0B0D11] placeholder:text-[#575B66]/65 transition-colors focus:border-[#0B0D11] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E24A22]/25"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-[#575B66] transition-colors hover:bg-[#E4E4DE]/60 hover:text-[#0B0D11]"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
         </div>
 
-        {state?.error ? (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
-            {state.error}
-          </div>
-        ) : null}
+        <AnimatePresence initial={false}>
+          {state?.error ? (
+            <motion.div
+              role="alert"
+              initial={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+              animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.2 }}
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm font-medium text-rose-800"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+              <span>{state.error}</span>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
 
-        <Button type="submit" disabled={pending} className="mt-4 w-full bg-orange-500 hover:bg-orange-600">
-          {pending ? "Signing in..." : "Sign in to Dashboard"}
-        </Button>
+        <button
+          type="submit"
+          disabled={pending}
+          className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0B0D11] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#E24A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <span>{pending ? "Signing in..." : "Sign in to workspace"}</span>
+          <ArrowRight
+            className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </button>
       </form>
 
-      <p className="mt-8 text-center text-sm font-medium text-gray-500">
-        No account yet?{" "}
-        <Link href="/register" className="text-orange-500 transition-colors hover:text-orange-600">
-          Create one
+      <p className="mt-6 text-center text-xs text-[#575B66]">
+        New to Event Empire?{" "}
+        <Link
+          href="/register"
+          className="font-semibold text-[#E24A22] transition-colors hover:text-[#C43A16]"
+        >
+          Create an account
         </Link>
       </p>
     </section>

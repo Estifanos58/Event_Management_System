@@ -268,9 +268,9 @@ test("expanded seed builders produce high-volume unique records across all event
 
   assert.ok(users.users.length >= 50, `Expected >= 50 users, got ${users.users.length}`);
   assert.ok(organizations.organizations.length >= 15);
-  assert.ok(events.events.length >= 70, `Expected >= 70 events, got ${events.events.length}`);
-  assert.ok(ticketClasses.ticketClasses.length >= 200);
-  assert.ok(sessions.length >= 140);
+  assert.ok(events.events.length >= 120, `Expected >= 120 events, got ${events.events.length}`);
+  assert.ok(ticketClasses.ticketClasses.length >= 300);
+  assert.ok(sessions.length >= 240);
   assert.ok(roleBindings.length >= 100);
   assert.ok(reservations.reservations.length >= 250);
   assert.ok(orders.orders.length >= 200);
@@ -294,16 +294,26 @@ test("expanded seed builders produce high-volume unique records across all event
   assert.equal(uniqueQrTokens.size, tickets.tickets.length);
   assert.equal(uniqueFeedbackKeys.size, feedback.length);
 
-  const discoverableCategories = new Set(
-    events.events
-      .filter((event) => (event.status === "PUBLISHED" || event.status === "LIVE") && event.visibility === "PUBLIC")
-      .map((event) => event.category),
-  );
+  const discoverableCountsByCategory = new Map<string, number>();
+  for (const event of events.events) {
+    if (
+      (event.status === "PUBLISHED" || event.status === "LIVE") &&
+      event.visibility === "PUBLIC" &&
+      !event.ticketSalesPaused &&
+      event.category
+    ) {
+      discoverableCountsByCategory.set(
+        event.category,
+        (discoverableCountsByCategory.get(event.category) ?? 0) + 1,
+      );
+    }
+  }
 
   for (const category of EVENT_CATEGORIES) {
+    const categoryCount = discoverableCountsByCategory.get(category) ?? 0;
     assert.ok(
-      discoverableCategories.has(category),
-      `Missing discoverable seeded events for category ${category}`,
+      categoryCount > 10,
+      `Expected > 10 discoverable seeded events for category ${category}, got ${categoryCount}`,
     );
   }
 });

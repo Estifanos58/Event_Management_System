@@ -5,7 +5,7 @@ import {
   VenueMode,
   type Prisma,
 } from "@prisma/client";
-import { addDays, addHours, eventWindow, subDays } from "../utils/dates";
+import { addDays, addHours, eventWindow } from "../utils/dates";
 import { ids } from "../utils/ids";
 import { pickCyclic } from "../utils/helpers";
 import type { SeedEventProfile, SeedOrganizationProfile } from "./types";
@@ -76,7 +76,7 @@ type EventBlueprint = {
   scenario: SeedEventProfile["scenario"];
 };
 
-const EVENTS_PER_ORGANIZER = 6;
+const EVENTS_PER_ORGANIZER = 12;
 
 const EVENT_BLUEPRINTS: EventBlueprint[] = [
   {
@@ -463,6 +463,230 @@ const EVENT_BLUEPRINTS: EventBlueprint[] = [
     waitlistEnabled: false,
     scenario: "STANDARD",
   },
+  {
+    title: "Distributed Cloud & Observability Forum",
+    category: "Tech",
+    description:
+      "Deep-dive architectural talks on multi-region telemetry, zero-downtime migrations, and Kubernetes cost engineering.",
+    venueBase: "Babbage Auditorium",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.HYBRID,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 18,
+    durationHours: 8,
+    totalCapacity: 310,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Electronic Soundscape & Modular Night",
+    category: "Music",
+    description:
+      "Quadraphonic live modular synthesis performances accompanied by generative architectural projection mapping.",
+    venueBase: "Foundry Sound Room",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 13,
+    durationHours: 6,
+    totalCapacity: 380,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Global Rhythms Rooftop Sessions",
+    category: "Music",
+    description:
+      "Sunset vinyl selectors, percussion ensembles, and live horn arrangements overlooking the city skyline.",
+    venueBase: "Skyline Terrace",
+    status: EventStatus.LIVE,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 0,
+    durationHours: 7,
+    totalCapacity: 290,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Industrial Craft & Materiality Week",
+    category: "Design",
+    description:
+      "Workshops on sustainable timber fabrication, recycled aluminum casting, and tactile consumer hardware.",
+    venueBase: "Atelier Craft Pavilion",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 23,
+    durationHours: 8,
+    totalCapacity: 190,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "B2B SaaS Revenue & Partnerships Summit",
+    category: "Business",
+    description:
+      "Enterprise go-to-market playbooks, multi-year procurement negotiation clinics, and channel partner panels.",
+    venueBase: "Meridian Executive Hall",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.HYBRID,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 26,
+    durationHours: 7,
+    totalCapacity: 410,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Functional Nutrition & Metabolic Lab",
+    category: "Health",
+    description:
+      "Clinician-led workshops on glucose stability, meal timing for shift workers, and recovery biomarkers.",
+    venueBase: "Vitality Medical Commons",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.HYBRID,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 14,
+    durationHours: 5,
+    totalCapacity: 220,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Community Sleep & Stress Recovery Clinic",
+    category: "Health",
+    description:
+      "Practical evening protocols for circadian alignment, restorative pacing, and burnout prevention.",
+    venueBase: "Cedar Wellness Loft",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.VIRTUAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 8,
+    durationHours: 3,
+    totalCapacity: 480,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Sports Physiotherapy & Strength Lab",
+    category: "Health",
+    description:
+      "Joint longevity assessments, tendon loading mechanics, and active mobility drills for everyday athletes.",
+    venueBase: "Summit Rehab Studio",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 27,
+    durationHours: 6,
+    totalCapacity: 170,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Night 10K Track & Tempo Invitational",
+    category: "Sports",
+    description:
+      "Floodlit 10,000-meter heats with pacers across every division, post-race recovery lounges, and split timing.",
+    venueBase: "Olympic Park Track",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 16,
+    durationHours: 5,
+    totalCapacity: 620,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Urban Padel & Doubles Open Cup",
+    category: "Sports",
+    description:
+      "Weekend bracket tournament featuring floodlit glass courts, coaching clinics, and spectator bleachers.",
+    venueBase: "Harbor Racquet Club",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 21,
+    durationHours: 9,
+    totalCapacity: 310,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Coastal Trail & Elevation Prep Clinic",
+    category: "Sports",
+    description:
+      "Technical trail navigation, hydration strategy, and uphill cadence sessions with endurance coaches.",
+    venueBase: "Ridge Trailhead Basecamp",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 31,
+    durationHours: 6,
+    totalCapacity: 240,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Printmaking & Monotype Open Studio",
+    category: "Arts",
+    description:
+      "Guided relief printing, ink mixing demonstrations, and evening collector walkthroughs with resident artists.",
+    venueBase: "Pressroom Gallery",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 13,
+    durationHours: 5,
+    totalCapacity: 130,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Architectural Sculpture & Light Biennale",
+    category: "Arts",
+    description:
+      "Site-specific kinetic installations inside restored industrial vaults with curatorial audio guides.",
+    venueBase: "Turbine Hall West",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.PHYSICAL,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 25,
+    durationHours: 8,
+    totalCapacity: 460,
+    waitlistEnabled: false,
+    scenario: "STANDARD",
+  },
+  {
+    title: "Independent Theater & Spoken Word Evening",
+    category: "Arts",
+    description:
+      "New stage monologues, ensemble readings, and playwright Q&A hosted in an intimate black-box theater.",
+    venueBase: "Lantern Stagehouse",
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    venueMode: VenueMode.HYBRID,
+    registrationType: RegistrationType.OPEN,
+    startOffsetDays: 19,
+    durationHours: 4,
+    totalCapacity: 200,
+    waitlistEnabled: true,
+    scenario: "STANDARD",
+  },
 ];
 
 export function buildEvents(input: {
@@ -589,7 +813,7 @@ export function buildEvents(input: {
     publishAt: addDays(profile.startAt, -10),
     version: 1,
     createdBy: profile.createdBy,
-    createdAt: subDays(input.now, Math.max(1, 160 - index * 2)),
+    createdAt: addHours(input.now, -Math.max(1, (profiles.length - index) * 6)),
     updatedAt: addHours(profile.startAt, -30),
   }));
 

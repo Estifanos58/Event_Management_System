@@ -12,9 +12,12 @@ import {
 import {
   ArrowLeft,
   ArrowUpRight,
+  Check,
   ChevronLeft,
   ChevronRight,
   Expand,
+  Share2,
+  Star,
   Ticket,
   X,
 } from "lucide-react";
@@ -30,6 +33,8 @@ export type DetailHeroProps = {
   organizerName: string;
   formattedSchedule: string;
   availabilityLabel: string;
+  ratingAverage: number;
+  ratingCount: number;
   coverImageUrl?: string | null;
 };
 
@@ -41,10 +46,14 @@ export function EventDetailHero({
   organizerName,
   formattedSchedule,
   availabilityLabel,
+  ratingAverage,
+  ratingCount,
   coverImageUrl,
 }: DetailHeroProps) {
   const prefersReducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLElement | null>(null);
+  const [copied, setCopied] = useState(false);
+
   const { scrollYProgress } = useScroll({
     target: containerRef,
     offset: ["start start", "end start"],
@@ -52,10 +61,20 @@ export function EventDetailHero({
   const imageY = useTransform(scrollYProgress, [0, 1], [0, 48]);
   const imageScale = useTransform(scrollYProgress, [0, 1], [1.02, 1.1]);
 
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   return (
     <section
       ref={containerRef}
-      className="relative flex min-h-[360px] flex-col justify-between overflow-hidden rounded-2xl border border-[#0B0D11]/12 bg-[#0B0D11] sm:min-h-[430px]"
+      className="relative flex min-h-[400px] flex-col justify-between overflow-hidden rounded-2xl border border-[#0B0D11]/12 bg-[#0B0D11] sm:min-h-[460px]"
     >
       <motion.div
         style={prefersReducedMotion ? undefined : { y: imageY, scale: imageScale }}
@@ -69,14 +88,47 @@ export function EventDetailHero({
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-linear-to-t from-[#0B0D11]/94 via-[#0B0D11]/42 to-[#0B0D11]/25"
+          className="absolute inset-0 bg-linear-to-t from-[#0B0D11]/95 via-[#0B0D11]/46 to-[#0B0D11]/25"
         />
       </motion.div>
+
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 640 360"
+        fill="none"
+        className="pointer-events-none absolute right-0 top-0 h-full w-full opacity-45"
+      >
+        <motion.circle
+          cx="520"
+          cy="104"
+          r="84"
+          stroke="#F8F8F6"
+          strokeOpacity="0.22"
+          strokeWidth="1"
+          strokeDasharray="6 8"
+          animate={prefersReducedMotion ? undefined : { rotate: 360 }}
+          transition={{ duration: 54, ease: "linear", repeat: Infinity }}
+          style={{ originX: "520px", originY: "104px" }}
+        />
+        <motion.circle
+          cx="520"
+          cy="104"
+          r="128"
+          stroke="#E24A22"
+          strokeOpacity="0.48"
+          strokeWidth="1.2"
+          strokeDasharray="14 22"
+          animate={prefersReducedMotion ? undefined : { rotate: -360 }}
+          transition={{ duration: 72, ease: "linear", repeat: Infinity }}
+          style={{ originX: "520px", originY: "104px" }}
+        />
+        <circle cx="520" cy="104" r="3" fill="#E24A22" />
+      </svg>
 
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 p-6 sm:p-8">
         <Link
           href="/discover"
-          className="group inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border border-white/20 bg-[#0B0D11]/55 px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-colors duration-150 hover:border-white/40 hover:bg-[#0B0D11]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+          className="group inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border border-white/20 bg-[#0B0D11]/55 px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-colors duration-150 hover:border-white/40 hover:bg-[#0B0D11]/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
         >
           <ArrowLeft
             className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5"
@@ -85,9 +137,37 @@ export function EventDetailHero({
           Back to directory
         </Link>
 
-        <span className="font-mono text-xs font-medium text-white/90 tabular-nums">
-          {availabilityLabel}
-        </span>
+        <div className="flex items-center gap-3">
+          {ratingCount > 0 ? (
+            <span className="hidden items-center gap-1.5 font-mono text-xs font-medium text-white/90 tabular-nums sm:inline-flex">
+              <Star className="h-3.5 w-3.5 fill-[#E24A22] text-[#E24A22]" aria-hidden="true" />
+              {ratingAverage.toFixed(1)} ({ratingCount})
+            </span>
+          ) : null}
+
+          <span className="font-mono text-xs font-medium text-white/90 tabular-nums">
+            {availabilityLabel}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            aria-label="Copy event link"
+            className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/20 bg-[#0B0D11]/55 px-3 text-xs font-semibold text-white backdrop-blur-md transition-colors duration-150 hover:border-white/40 hover:bg-[#0B0D11]/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[#FF8F66]" aria-hidden="true" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Share
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       <motion.div
@@ -104,11 +184,11 @@ export function EventDetailHero({
           <span className="text-white/85">{region}</span>
         </p>
 
-        <h1 className="mt-3 max-w-4xl font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[2.85rem] lg:leading-[1.08]">
+        <h1 className="mt-3 max-w-4xl font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[3rem] lg:leading-[1.06]">
           {title}
         </h1>
 
-        <p className="mt-3 text-sm font-medium text-white/80 tabular-nums sm:text-base">
+        <p className="mt-3.5 text-sm font-medium text-white/80 tabular-nums sm:text-base">
           Hosted by <span className="text-white">{organizerName}</span>
           <span aria-hidden="true"> · </span>
           {formattedSchedule}
@@ -214,7 +294,7 @@ export function EventBookingSidebar({
         {tiers.length === 0 ? (
           <p className="mt-3 text-sm text-[#575B66]">No ticket classes available yet.</p>
         ) : (
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-3 divide-y divide-[#E4E4DE] rounded-xl border border-[#E4E4DE] bg-[#F8F8F6]/60">
             {tiers.map((tier) => {
               const isSelected = tier.id === selectedTierId;
               return (
@@ -223,15 +303,24 @@ export function EventBookingSidebar({
                   type="button"
                   onClick={() => setSelectedTierId(tier.id)}
                   aria-pressed={isSelected}
-                  className={`relative w-full rounded-xl border p-3.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
+                  className={`relative w-full p-3.5 text-left transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
                     isSelected
-                      ? "border-[#0B0D11] bg-[#F8F8F6]"
-                      : "border-[#E4E4DE] bg-white hover:border-[#0B0D11]/35"
+                      ? "bg-white text-[#0B0D11]"
+                      : "bg-transparent hover:bg-white/60"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  {isSelected ? (
+                    <motion.span
+                      layoutId="selected-tier-indicator"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-[#0B0D11]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+
+                  <div className="relative z-10 flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-display text-sm font-bold text-[#0B0D11] truncate">
+                      <p className="truncate font-display text-sm font-bold text-[#0B0D11]">
                         {tier.name}
                       </p>
                       <p className="mt-0.5 text-xs text-[#575B66] tabular-nums">
@@ -250,7 +339,7 @@ export function EventBookingSidebar({
                         animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
                         exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
                         transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-                        className="mt-2.5 border-t border-[#E4E4DE] pt-2 text-[11px] leading-relaxed text-[#575B66] tabular-nums"
+                        className="relative z-10 mt-2.5 border-t border-[#E4E4DE] pt-2 text-[11px] leading-relaxed text-[#575B66] tabular-nums"
                       >
                         Sales window: {tier.salesWindowLabel}
                       </motion.p>
