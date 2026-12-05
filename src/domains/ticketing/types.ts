@@ -1,3 +1,5 @@
+import type { PaymentProviderId } from "@/domains/payments/providers/types";
+
 export type ReservationRequestItemInput = {
   ticketClassId: string;
   quantity: number;
@@ -46,12 +48,14 @@ export type CheckoutInput = {
 
 export type InitializePaymentInput = {
   idempotencyKey: string;
+  provider?: PaymentProviderId;
   returnUrl?: string;
   callbackUrl?: string;
 };
 
 export type RetryPaymentInput = {
   idempotencyKey: string;
+  provider?: PaymentProviderId;
   returnUrl?: string;
 };
 

@@ -39,7 +39,10 @@ function ThreeVenueScene({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const renderFnRef = useRef<(() => void) | null>(null);
   const onSelectRef = useRef(onSelectZone);
-  onSelectRef.current = onSelectZone;
+
+  useEffect(() => {
+    onSelectRef.current = onSelectZone;
+  }, [onSelectZone]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -53,11 +56,15 @@ function ThreeVenueScene({
         alpha: false,
       });
     } catch {
-      setWebglError("3D hardware context unavailable; switch to 2D Floorplan view.");
+      queueMicrotask(() => {
+        setWebglError("3D hardware context unavailable; switch to 2D Floorplan view.");
+      });
       return;
     }
 
-    setWebglError(null);
+    queueMicrotask(() => {
+      setWebglError(null);
+    });
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 320);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowUpRight, QrCode } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
 import { formatEventScheduleRange } from "@/core/time/timezone";
@@ -27,15 +28,15 @@ export default async function StaffDashboardPage() {
   if (assignedEventIds.length === 0) {
     return (
       <Card>
-        <CardHeader>
-          <CardTitle>Staff Operations</CardTitle>
+        <CardHeader className="border-b border-[#E4E4DE] pb-4">
+          <CardTitle>Staff Gate Operations</CardTitle>
           <CardDescription>
-            You do not have any event-scoped staff assignments in the current account.
+            You do not have any event-scoped staff assignments in your active context.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <p className="text-sm text-gray-500">
-            Ask an organizer to assign you to an event gate, then refresh this page.
+        <CardContent className="pt-5">
+          <p className="text-sm text-[#575B66]">
+            Ask an event organizer to assign you to an event gate, then refresh this workspace.
           </p>
         </CardContent>
       </Card>
@@ -91,77 +92,92 @@ export default async function StaffDashboardPage() {
   const liveEvents = events.filter((event) => event.status === "LIVE");
 
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Staff Operations Snapshot</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Event-day check-in load and assignment visibility for your current scope.
-        </p>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
+        <div>
+          <p className="text-xs font-medium text-[#575B66]">Gate Operations</p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
+            Staff Command Snapshot
+          </h1>
+          <p className="mt-1 text-sm text-[#575B66]">
+            Check-in throughput, offline sync readiness, and gate assignments.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 rounded-xl border border-[#E4E4DE] bg-white px-3.5 py-2 text-xs font-medium text-[#0B0D11] tabular-nums">
+          <QrCode className="h-4 w-4 text-[#E24A22]" aria-hidden="true" />
+          {liveEvents.length} live {liveEvents.length === 1 ? "event" : "events"}
+        </div>
       </header>
 
       <main className="space-y-6">
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <Card className="bg-linear-to-br from-orange-50 to-red-50">
-            <CardContent>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-orange-600">Assigned Events</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{events.length}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Accepted</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{acceptedCheckIns}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Rejected</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{rejectedCheckIns}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Duplicate</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{duplicateCheckIns}</p>
-            </CardContent>
-          </Card>
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Assigned Events</p>
+            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
+              {events.length}
+            </p>
+          </article>
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Accepted Scans</p>
+            <p className="mt-2 font-display text-3xl font-bold text-emerald-700 tabular-nums">
+              {acceptedCheckIns}
+            </p>
+          </article>
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Rejected Scans</p>
+            <p className="mt-2 font-display text-3xl font-bold text-rose-700 tabular-nums">
+              {rejectedCheckIns}
+            </p>
+          </article>
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Duplicate Attempts</p>
+            <p className="mt-2 font-display text-3xl font-bold text-amber-700 tabular-nums">
+              {duplicateCheckIns}
+            </p>
+          </article>
         </section>
 
         <section>
           <Card>
-            <CardHeader>
-              <CardTitle>Live and Upcoming Events</CardTitle>
+            <CardHeader className="border-b border-[#E4E4DE] pb-4">
+              <CardTitle>Assigned Event Gate Consoles</CardTitle>
               <CardDescription>
-                Open each event workspace for scanning, incidents, and realtime updates.
+                Open an event console for live QR verification, offline queue sync, and incident reports.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
+            <CardContent className="pt-5">
+              <ul className="divide-y divide-[#E4E4DE]">
                 {events.map((event) => (
-                  <article key={event.id} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-gray-900">{event.title}</p>
-                        <p className="mt-1 text-xs text-gray-500">
-                          {formatEventScheduleRange(event.startAt, event.endAt, event.timezone)}
-                        </p>
-                        <p className="mt-1 text-xs text-gray-500">
-                          {event.status} / {event.timezone}
-                        </p>
+                  <li
+                    key={event.id}
+                    className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[11px] font-semibold uppercase text-[#E24A22]">
+                          {event.status}
+                        </span>
+                        <span className="font-mono text-xs text-[#575B66]">{event.timezone}</span>
                       </div>
-
-                      <Link
-                        href={`/staff/events/${event.id}`}
-                        className="inline-flex items-center rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-600"
-                      >
-                        Open operations
-                      </Link>
+                      <p className="mt-1 font-display text-base font-bold text-[#0B0D11]">
+                        {event.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#575B66] tabular-nums">
+                        {formatEventScheduleRange(event.startAt, event.endAt, event.timezone)}
+                      </p>
                     </div>
-                  </article>
-                ))}
-              </div>
 
-              <p className="mt-4 text-xs text-gray-500">Live events in assignment set: {liveEvents.length}</p>
+                    <Link
+                      href={`/staff/events/${event.id}`}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E24A22] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
+                    >
+                      Open Console
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </CardContent>
           </Card>
         </section>

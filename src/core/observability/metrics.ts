@@ -1,4 +1,4 @@
-import { redis } from "@/core/redis/client";
+import { ensureRedisReady, redis } from "@/core/redis/client";
 
 type MetricTagValue = string | number | boolean | undefined;
 export type MetricTags = Record<string, MetricTagValue>;
@@ -23,8 +23,6 @@ const counterStore = new Map<string, number>();
 const gaugeStore = new Map<string, number>();
 
 const MAX_DURATION_SAMPLES = 500;
-
-let redisConnectPromise: Promise<void> | null = null;
 
 function normalizeTags(tags?: MetricTags) {
   const normalized: Record<string, string> = {};
@@ -79,18 +77,8 @@ function parseMetricField(field: string) {
   };
 }
 
-async function ensureRedisConnected() {
-  if (redis.status === "ready" || redis.status === "connecting") {
-    return;
-  }
-
-  if (!redisConnectPromise) {
-    redisConnectPromise = redis.connect().catch(() => {
-      // Ignore and allow memory-only fallback.
-    });
-  }
-
-  await redisConnectPromise;
+async function ensureRedisConnected(): Promise<boolean> {
+  return ensureRedisReady(redis);
 }
 
 function writeMemoryCounter(field: string, value: number) {
@@ -121,9 +109,7 @@ export async function incrementCounter(
   writeMemoryCounter(field, value);
 
   try {
-    await ensureRedisConnected();
-
-    if (redis.status === "ready") {
+    if (await ensureRedisConnected()) {
       await redis.hincrbyfloat(COUNTER_HASH_KEY, field, value);
     }
   } catch {
@@ -136,9 +122,7 @@ export async function setGauge(name: string, value: number, tags?: MetricTags) {
   writeMemoryGauge(field, value);
 
   try {
-    await ensureRedisConnected();
-
-    if (redis.status === "ready") {
+    if (await ensureRedisConnected()) {
       await redis.hset(GAUGE_HASH_KEY, field, value);
     }
   } catch {
@@ -155,9 +139,7 @@ export async function recordDurationSample(
   writeMemoryDuration(field, durationMs);
 
   try {
-    await ensureRedisConnected();
-
-    if (redis.status === "ready") {
+    if (await ensureRedisConnected()) {
       const key = `obs:metrics:durations:${field}`;
       await redis.lpush(key, String(durationMs));
       await redis.ltrim(key, 0, MAX_DURATION_SAMPLES - 1);
@@ -176,9 +158,7 @@ export async function getCounterValue(name: string, tags?: MetricTags) {
   }
 
   try {
-    await ensureRedisConnected();
-
-    if (redis.status === "ready") {
+    if (await ensureRedisConnected()) {
       const value = await redis.hget(COUNTER_HASH_KEY, field);
       const parsed = Number(value ?? 0);
       counterStore.set(field, parsed);
@@ -199,9 +179,7 @@ export async function getGaugeValue(name: string, tags?: MetricTags) {
   }
 
   try {
-    await ensureRedisConnected();
-
-    if (redis.status === "ready") {
+    if (await ensureRedisConnected()) {
       const value = await redis.hget(GAUGE_HASH_KEY, field);
       const parsed = Number(value ?? 0);
       gaugeStore.set(field, parsed);
@@ -222,9 +200,7 @@ export async function getDurationSamples(name: string, tags?: MetricTags) {
   }
 
   try {
-    await ensureRedisConnected();
-
-    if (redis.status === "ready") {
+    if (await ensureRedisConnected()) {
       const key = `obs:metrics:durations:${field}`;
       const values = await redis.lrange(key, 0, MAX_DURATION_SAMPLES - 1);
       const parsed = values
@@ -263,9 +239,7 @@ async function readMetricHash(
   }
 
   try {
-    await ensureRedisConnected();
-
-    if (redis.status === "ready") {
+    if (await ensureRedisConnected()) {
       const remote = await redis.hgetall(hashKey);
 
       for (const [field, value] of Object.entries(remote)) {

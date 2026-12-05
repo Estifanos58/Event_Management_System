@@ -118,7 +118,7 @@ export default function LoginPage() {
       </form>
 
       <p className="mt-6 text-center text-xs text-[#575B66]">
-        New to Event Empire?{" "}
+        New to Dinkinesh?{" "}
         <Link
           href="/register"
           className="font-semibold text-[#E24A22] transition-colors hover:text-[#C43A16]"

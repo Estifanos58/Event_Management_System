@@ -2,19 +2,34 @@ import { env } from "@/core/env";
 import { verifyChapaPayloadSignature } from "@/core/chapa/signature";
 import { runApiWithObservability } from "@/core/observability/http";
 import { enforceApiRateLimit } from "@/core/security/rate-limit";
-import { assertWebhookReplayProtection } from "@/core/security/webhook-replay";
-import { toIntegrationErrorResponse } from "@/domains/integrations/errors";
+import {
+  assertWebhookReplayProtection,
+  releaseWebhookReplayProtection,
+} from "@/core/security/webhook-replay";
+import {
+  IntegrationDomainError,
+  toIntegrationErrorResponse,
+} from "@/domains/integrations/errors";
 import {
   ingestInboundProviderCallback,
   markInboundProviderEventFailed,
   markInboundProviderEventProcessed,
 } from "@/domains/integrations/service";
 import { getPaymentProviderAdapter } from "@/domains/payments/providers/registry";
-import { toTicketingErrorResponse } from "@/domains/ticketing/errors";
+import { TicketingDomainError, toTicketingErrorResponse } from "@/domains/ticketing/errors";
 import { processChapaWebhook } from "@/domains/ticketing/service";
+
+function isTransientWebhookError(error: unknown): boolean {
+  if (error instanceof TicketingDomainError || error instanceof IntegrationDomainError) {
+    return error.status >= 500;
+  }
+  return true;
+}
 
 export async function POST(request: Request) {
   return runApiWithObservability(request, "payments.chapa.webhook", async () => {
+    let replayKeyToRelease: string | null = null;
+
     try {
       const rateLimitResponse = await enforceApiRateLimit(request, {
         namespace: "webhook_chapa",
@@ -59,7 +74,7 @@ export async function POST(request: Request) {
       const adapter = getPaymentProviderAdapter("CHAPA");
       const extracted = adapter.extractWebhookPayload(body);
 
-      await assertWebhookReplayProtection({
+      const replayGuard = await assertWebhookReplayProtection({
         providerType: "PAYMENT",
         provider: "CHAPA",
         headers: request.headers,
@@ -67,6 +82,10 @@ export async function POST(request: Request) {
         signature: signature ?? undefined,
         providerEventId: extracted?.providerEventId,
       });
+
+      if (replayGuard.acquiredLock) {
+        replayKeyToRelease = replayGuard.replayCacheKey;
+      }
 
       const ingestResult = await ingestInboundProviderCallback({
         providerType: "PAYMENT",
@@ -78,6 +97,7 @@ export async function POST(request: Request) {
       });
 
       if (!ingestResult.shouldProcess) {
+        replayKeyToRelease = null;
         return Response.json({
           result: {
             idempotent: true,
@@ -109,10 +129,16 @@ export async function POST(request: Request) {
         status: result.status,
       });
 
+      replayKeyToRelease = null;
+
       return Response.json({
         result,
       });
     } catch (error) {
+      if (replayKeyToRelease && isTransientWebhookError(error)) {
+        await releaseWebhookReplayProtection(replayKeyToRelease);
+      }
+
       const integrationResponse = toIntegrationErrorResponse(error);
 
       if (integrationResponse.status !== 500) {

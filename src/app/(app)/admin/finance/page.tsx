@@ -1,207 +1,160 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 import { AdminFinanceCharts } from "@/components/admin/charts/admin-finance-charts";
-import { prisma } from "@/core/db/prisma";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getPlatformAdminFinanceSummary } from "@/domains/analytics/organizer";
 
-function toNumber(value: unknown) {
-  if (typeof value === "number") {
-    return value;
-  }
+type AdminFinancePageProps = {
+  searchParams: Promise<{
+    currency?: string;
+  }>;
+};
 
-  if (typeof value === "string") {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    "toNumber" in value &&
-    typeof (value as { toNumber?: () => number }).toNumber === "function"
-  ) {
-    return (value as { toNumber: () => number }).toNumber();
-  }
-
-  return 0;
+function formatMoney(amount: number, currency: string) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(amount);
 }
 
-export default async function AdminFinancePage() {
-  const [orderTotals, paymentByStatus, refundTotals, settlementTotals, payoutTotals, disputeCases] =
-    await Promise.all([
-      prisma.order.aggregate({
-        where: {
-          status: "COMPLETED",
-        },
-        _count: {
-          _all: true,
-        },
-        _sum: {
-          totalAmount: true,
-          feeAmount: true,
-          taxAmount: true,
-          discountAmount: true,
-        },
-      }),
-      prisma.paymentAttempt.groupBy({
-        by: ["status"],
-        _count: {
-          _all: true,
-        },
-        _sum: {
-          amount: true,
-        },
-      }),
-      prisma.refund.aggregate({
-        where: {
-          status: "COMPLETED",
-        },
-        _count: {
-          _all: true,
-        },
-        _sum: {
-          amount: true,
-        },
-      }),
-      prisma.settlement.aggregate({
-        _count: {
-          _all: true,
-        },
-        _sum: {
-          grossAmount: true,
-          netAmount: true,
-          platformFeeAmount: true,
-          processorFeeAmount: true,
-        },
-      }),
-      prisma.payout.aggregate({
-        _count: {
-          _all: true,
-        },
-        _sum: {
-          amount: true,
-        },
-      }),
-      prisma.riskCase.groupBy({
-        by: ["status"],
-        where: {
-          source: "PAYMENT_DISPUTE",
-        },
-        _count: {
-          _all: true,
-        },
-      }),
-    ]);
-
-  const completedGross = toNumber(orderTotals._sum.totalAmount);
-  const platformFees = toNumber(settlementTotals._sum.platformFeeAmount);
-  const processorFees = toNumber(settlementTotals._sum.processorFeeAmount);
-  const refundedAmount = toNumber(refundTotals._sum.amount);
-  const payoutAmount = toNumber(payoutTotals._sum.amount);
-
-  const paymentStatusChart = paymentByStatus
-    .map((row) => ({
-      status: row.status,
-      attempts: row._count._all,
-      amount: toNumber(row._sum.amount),
-    }))
-    .sort((left, right) => right.attempts - left.attempts);
-
-  const cashflowBreakdown = [
-    {
-      label: "Gross Orders",
-      value: completedGross,
-    },
-    {
-      label: "Platform Fees",
-      value: platformFees,
-    },
-    {
-      label: "Processor Fees",
-      value: processorFees,
-    },
-    {
-      label: "Refunded",
-      value: refundedAmount,
-    },
-    {
-      label: "Payouts",
-      value: payoutAmount,
-    },
-  ];
-
-  const disputeBreakdown = disputeCases
-    .map((risk) => ({
-      label: risk.status,
-      value: risk._count._all,
-    }))
-    .sort((left, right) => right.value - left.value);
+export default async function AdminFinancePage({ searchParams }: AdminFinancePageProps) {
+  const query = await searchParams;
+  const summary = await getPlatformAdminFinanceSummary(query.currency);
+  const { activeCurrency, activeSummary, currencies, paymentStatusRows, cashflowBreakdown, disputeBreakdown } =
+    summary;
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Platform Finance</CardTitle>
-          <CardDescription>
-            Revenue, settlement, refund, and payout posture across all organizations.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Completed order volume</p>
-            <p className="mt-2 text-2xl font-semibold text-gray-900">{completedGross.toFixed(2)}</p>
-            <p className="mt-1 text-xs text-gray-500">Orders: {orderTotals._count._all}</p>
-          </div>
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
+        <div>
+          <p className="text-xs font-medium text-[#575B66]">
+            Platform Ledger · {activeCurrency}
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
+            Platform Finance
+          </h1>
+          <p className="mt-1 text-sm text-[#575B66]">
+            Currency-isolated order volume, settlements, fee capture, refunds, and payouts.
+          </p>
+        </div>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Platform fees</p>
-            <p className="mt-2 text-2xl font-semibold text-gray-900">{platformFees.toFixed(2)}</p>
-            <p className="mt-1 text-xs text-gray-500">Processor fees: {processorFees.toFixed(2)}</p>
+        {currencies.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 shrink-0" role="group" aria-label="Filter by currency">
+            {currencies.map((bucket) => {
+              const active = bucket.currency === activeCurrency;
+              return (
+                <Link
+                  key={bucket.currency}
+                  href={`/admin/finance?currency=${encodeURIComponent(bucket.currency)}`}
+                  className={`inline-flex h-9 items-center rounded-xl border px-3.5 font-mono text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? "border-[#0B0D11] bg-[#0B0D11] text-white"
+                      : "border-[#E4E4DE] bg-white text-[#0B0D11] hover:border-[#0B0D11]"
+                  }`}
+                >
+                  {bucket.currency}
+                </Link>
+              );
+            })}
           </div>
+        ) : null}
+      </header>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Completed refunds</p>
-            <p className="mt-2 text-2xl font-semibold text-gray-900">{refundedAmount.toFixed(2)}</p>
-            <p className="mt-1 text-xs text-gray-500">Refund count: {refundTotals._count._all}</p>
-          </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="text-xs font-medium text-[#575B66]">
+            Completed Order Volume ({activeCurrency})
+          </p>
+          <p className="mt-2 font-mono text-2xl font-bold text-[#0B0D11] tabular-nums">
+            {formatMoney(activeSummary.completedGross, activeCurrency)}
+          </p>
+          <p className="mt-1 text-xs text-[#575B66] tabular-nums">
+            {activeSummary.ordersCount} completed orders
+          </p>
+        </article>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Payout volume</p>
-            <p className="mt-2 text-2xl font-semibold text-gray-900">{payoutAmount.toFixed(2)}</p>
-            <p className="mt-1 text-xs text-gray-500">Payouts: {payoutTotals._count._all}</p>
-          </div>
-        </CardContent>
-      </Card>
+        <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="text-xs font-medium text-[#575B66]">
+            Platform Fees ({activeCurrency})
+          </p>
+          <p className="mt-2 font-mono text-2xl font-bold text-[#0B0D11] tabular-nums">
+            {formatMoney(activeSummary.platformFees, activeCurrency)}
+          </p>
+          <p className="mt-1 text-xs text-[#575B66] tabular-nums">
+            Processor fees: {formatMoney(activeSummary.processorFees, activeCurrency)}
+          </p>
+        </article>
+
+        <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="text-xs font-medium text-[#575B66]">
+            Completed Refunds ({activeCurrency})
+          </p>
+          <p className="mt-2 font-mono text-2xl font-bold text-[#0B0D11] tabular-nums">
+            {formatMoney(activeSummary.refundedAmount, activeCurrency)}
+          </p>
+          <p className="mt-1 text-xs text-[#575B66] tabular-nums">
+            {activeSummary.refundedCount} processed refunds
+          </p>
+        </article>
+
+        <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="text-xs font-medium text-[#575B66]">
+            Payout Volume ({activeCurrency})
+          </p>
+          <p className="mt-2 font-mono text-2xl font-bold text-[#0B0D11] tabular-nums">
+            {formatMoney(activeSummary.payoutAmount, activeCurrency)}
+          </p>
+          <p className="mt-1 text-xs text-[#575B66] tabular-nums">
+            {activeSummary.payoutsCount} organizer payouts
+          </p>
+        </article>
+      </section>
 
       <AdminFinanceCharts
-        paymentStatus={paymentStatusChart}
+        paymentStatus={paymentStatusRows.map((row) => ({
+          status: row.status,
+          attempts: row.attempts,
+          amount: row.amount,
+        }))}
         cashflowBreakdown={cashflowBreakdown}
         disputeBreakdown={disputeBreakdown}
       />
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Payment Attempt Distribution</CardTitle>
-            <CardDescription>Count and amount by payment status.</CardDescription>
+          <CardHeader className="border-b border-[#E4E4DE] pb-4">
+            <CardTitle>Payment Attempts ({activeCurrency})</CardTitle>
+            <CardDescription>
+              Attempt count and ledger amount grouped strictly within {activeCurrency}.
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            {paymentByStatus.length === 0 ? (
-              <p className="text-sm text-gray-500">No payment attempts recorded.</p>
+          <CardContent className="pt-5">
+            {paymentStatusRows.length === 0 ? (
+              <p className="text-sm text-[#575B66]">
+                No payment attempts recorded in {activeCurrency}.
+              </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-full border-collapse text-sm">
+                <table className="w-full min-w-[400px] border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-widest text-gray-500">
+                    <tr className="border-b border-[#E4E4DE] text-left text-xs font-semibold text-[#575B66]">
                       <th className="py-2 pr-4">Status</th>
-                      <th className="py-2 pr-4">Attempts</th>
-                      <th className="py-2">Amount</th>
+                      <th className="py-2 pr-4 text-right">Attempts</th>
+                      <th className="py-2 text-right">Amount ({activeCurrency})</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {paymentByStatus.map((row) => (
-                      <tr key={row.status} className="border-b border-gray-200/60">
-                        <td className="py-3 pr-4 text-gray-900">{row.status}</td>
-                        <td className="py-3 pr-4 text-gray-500">{row._count._all}</td>
-                        <td className="py-3 text-gray-500">{toNumber(row._sum.amount).toFixed(2)}</td>
+                  <tbody className="divide-y divide-[#E4E4DE]">
+                    {paymentStatusRows.map((row) => (
+                      <tr key={`${row.currency}-${row.status}`}>
+                        <td className="py-3 pr-4 font-mono text-xs font-semibold text-[#0B0D11]">
+                          {row.status}
+                        </td>
+                        <td className="py-3 pr-4 text-right font-mono text-xs text-[#575B66] tabular-nums">
+                          {row.attempts}
+                        </td>
+                        <td className="py-3 text-right font-mono text-xs font-semibold text-[#0B0D11] tabular-nums">
+                          {formatMoney(row.amount, row.currency)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -212,22 +165,29 @@ export default async function AdminFinancePage() {
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b border-[#E4E4DE] pb-4">
             <CardTitle>Dispute Risk Cases</CardTitle>
-            <CardDescription>Risk case distribution for payment dispute investigations.</CardDescription>
+            <CardDescription>Open and resolved payment dispute investigations.</CardDescription>
           </CardHeader>
-          <CardContent>
-            {disputeCases.length === 0 ? (
-              <p className="text-sm text-gray-500">No payment dispute risk cases found.</p>
+          <CardContent className="pt-5">
+            {disputeBreakdown.length === 0 ? (
+              <p className="text-sm text-[#575B66]">No payment dispute risk cases found.</p>
             ) : (
-              <div className="space-y-2">
-                {disputeCases.map((risk) => (
-                  <article key={risk.status} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                    <p className="text-sm font-medium text-gray-900">{risk.status}</p>
-                    <p className="mt-1 text-xs text-gray-500">Cases: {risk._count._all}</p>
-                  </article>
+              <ul className="divide-y divide-[#E4E4DE]">
+                {disputeBreakdown.map((risk) => (
+                  <li
+                    key={risk.label}
+                    className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
+                  >
+                    <span className="font-mono text-xs font-semibold text-[#0B0D11]">
+                      {risk.label}
+                    </span>
+                    <span className="font-mono text-xs text-[#575B66] tabular-nums">
+                      {risk.value} cases
+                    </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </CardContent>
         </Card>

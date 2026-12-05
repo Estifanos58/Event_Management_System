@@ -1,4 +1,10 @@
-import { Prisma, TicketStatus, VenueMode } from "@prisma/client";
+import {
+  ModerationBanScope,
+  ModerationBanStatus,
+  Prisma,
+  TicketStatus,
+  VenueMode,
+} from "@prisma/client";
 import { prisma } from "@/core/db/prisma";
 import {
   DISCOVERY_LIST_STATUSES,
@@ -382,6 +388,18 @@ export function compareBySort(
   return new Date(left.startAt).getTime() - new Date(right.startAt).getTime();
 }
 
+function toInclusiveDateEnd(date: Date): Date {
+  if (
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0 &&
+    date.getUTCMilliseconds() === 0
+  ) {
+    return new Date(date.getTime() + 24 * 60 * 60 * 1000 - 1);
+  }
+  return date;
+}
+
 export function buildDiscoveryWhereClause(
   input: ParsedDiscoveryQueryInput,
 ): Prisma.EventWhereInput {
@@ -409,11 +427,22 @@ export function buildDiscoveryWhereClause(
   if (input.dateFrom || input.dateTo) {
     where.startAt = {
       ...(input.dateFrom ? { gte: input.dateFrom } : {}),
-      ...(input.dateTo ? { lte: input.dateTo } : {}),
+      ...(input.dateTo ? { lte: toInclusiveDateEnd(input.dateTo) } : {}),
     };
   }
 
-  const andClauses: Prisma.EventWhereInput[] = [];
+  const andClauses: Prisma.EventWhereInput[] = [
+    {
+      organization: {
+        subjectModerationBans: {
+          none: {
+            scope: ModerationBanScope.GLOBAL_ORGANIZATION,
+            status: ModerationBanStatus.ACTIVE,
+          },
+        },
+      },
+    },
+  ];
 
   if (input.location) {
     andClauses.push({
@@ -561,7 +590,7 @@ export function filterAndRankDiscoveryEvents(params: {
 }
 
 export async function loadDiscoveryEvents(input: ParsedDiscoveryQueryInput) {
-  const candidateTake = Math.min(400, Math.max(input.pageSize * 8, 120));
+  const candidateTake = Math.min(1000, Math.max(input.pageSize * 12, 250));
 
   return prisma.event.findMany({
     where: buildDiscoveryWhereClause(input),

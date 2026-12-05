@@ -3,7 +3,7 @@ import { env } from "@/core/env";
 import { collectOperationalMetricsSnapshot } from "@/core/ops/metrics-snapshot";
 import { getRunbookHook, listRunbookHooks, type OperationalSeverity } from "@/core/ops/runbook-hooks";
 import { logWarn } from "@/core/observability/logger";
-import { redis } from "@/core/redis/client";
+import { ensureRedisReady, redis } from "@/core/redis/client";
 import { writeAuditEvent } from "@/core/audit/audit";
 
 export type OperationalAlert = {
@@ -20,21 +20,6 @@ export type OperationalAlert = {
 };
 
 const localSuppressionCache = new Map<string, number>();
-let redisConnectPromise: Promise<void> | null = null;
-
-async function ensureRedisConnected() {
-  if (redis.status === "ready" || redis.status === "connecting") {
-    return;
-  }
-
-  if (!redisConnectPromise) {
-    redisConnectPromise = redis.connect().catch(() => {
-      // Ignore redis unavailability.
-    });
-  }
-
-  await redisConnectPromise;
-}
 
 async function shouldEmitAlert(code: string, force: boolean) {
   if (force) {
@@ -52,9 +37,9 @@ async function shouldEmitAlert(code: string, force: boolean) {
   localSuppressionCache.set(code, nowMs + ttlSeconds * 1000);
 
   try {
-    await ensureRedisConnected();
+    const ready = await ensureRedisReady(redis);
 
-    if (redis.status === "ready") {
+    if (ready) {
       const redisResult = await redis.set(
         `ops:alerts:suppress:${code}`,
         "1",
@@ -65,7 +50,11 @@ async function shouldEmitAlert(code: string, force: boolean) {
 
       return redisResult === "OK";
     }
-  } catch {
+  } catch (error) {
+    logWarn("ops.alerts.suppression_redis_failed", {
+      code,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return true;
   }
 

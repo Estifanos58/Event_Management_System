@@ -4,7 +4,10 @@ import {
 } from "@/domains/integrations/errors";
 import { env } from "@/core/env";
 import { runApiWithObservability } from "@/core/observability/http";
-import { assertWebhookReplayProtection } from "@/core/security/webhook-replay";
+import {
+  assertWebhookReplayProtection,
+  releaseWebhookReplayProtection,
+} from "@/core/security/webhook-replay";
 import { enforceApiRateLimit } from "@/core/security/rate-limit";
 import {
   ingestInboundProviderCallback,
@@ -44,8 +47,11 @@ export async function POST(
     request,
     "integrations.provider_callback.received",
     async () => {
+      let replayKeyToRelease: string | null = null;
+
       try {
         const { providerType, provider } = await params;
+        const normalizedType = normalizeProviderType(providerType);
 
         const rateLimitResponse = await enforceApiRateLimit(request, {
           namespace: "webhook_provider_callback",
@@ -64,20 +70,35 @@ export async function POST(
           request.headers.get("x-signature");
         const rawBody = await request.text();
 
-        await assertWebhookReplayProtection({
-          providerType,
+        let payload: unknown = {};
+        if (rawBody) {
+          try {
+            payload = JSON.parse(rawBody) as unknown;
+          } catch {
+            return Response.json(
+              {
+                error: "Callback request body must be valid JSON.",
+                code: "BAD_REQUEST",
+              },
+              { status: 400 },
+            );
+          }
+        }
+
+        const replayGuard = await assertWebhookReplayProtection({
+          providerType: normalizedType,
           provider,
           headers: request.headers,
           rawBody: rawBody || "{}",
           signature: signature ?? undefined,
         });
 
-        const payload = rawBody
-          ? ((JSON.parse(rawBody) as unknown) ?? {})
-          : ({} as unknown);
+        if (replayGuard.acquiredLock) {
+          replayKeyToRelease = replayGuard.replayCacheKey;
+        }
 
         const ingestResult = await ingestInboundProviderCallback({
-          providerType: normalizeProviderType(providerType),
+          providerType: normalizedType,
           provider,
           signature: signature ?? undefined,
           rawBody: rawBody || "{}",
@@ -85,6 +106,7 @@ export async function POST(
         });
 
         if (!ingestResult.shouldProcess) {
+          replayKeyToRelease = null;
           return Response.json({
             result: {
               idempotent: true,
@@ -99,6 +121,8 @@ export async function POST(
           provider: ingestResult.provider,
         });
 
+        replayKeyToRelease = null;
+
         return Response.json(
           {
             result: {
@@ -112,6 +136,10 @@ export async function POST(
           },
         );
       } catch (error) {
+        const isTransient = !(error instanceof IntegrationDomainError && error.status < 500);
+        if (replayKeyToRelease && isTransient) {
+          await releaseWebhookReplayProtection(replayKeyToRelease);
+        }
         return toIntegrationErrorResponse(error);
       }
     },

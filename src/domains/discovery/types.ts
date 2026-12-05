@@ -166,6 +166,7 @@ export type DiscoverableEventDetail = {
   venueName: string | null;
   venueAddress: string | null;
   virtualMeetingUrl: string | null;
+  venueLayout: VenueLayout | null;
   startAt: string;
   endAt: string;
   timezone: string;

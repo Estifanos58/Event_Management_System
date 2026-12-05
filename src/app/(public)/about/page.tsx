@@ -19,7 +19,7 @@ export default async function AboutPage() {
       <MotionReveal>
         <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-10">
           <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
-            About Event Empire
+            About Dinkinesh
           </p>
           <h1 className="mt-2.5 max-w-3xl font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
             End-to-end event infrastructure built for discovery, checkout, and gate reliability.

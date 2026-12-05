@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { recordAuthorizationDecision } from "@/core/audit/audit";
 import { getServerSessionOrNull } from "@/core/auth/session";
 import { prisma } from "@/core/db/prisma";
+import { logError } from "@/core/observability/logger";
 import {
   canAccess,
   getPermissions,
@@ -196,6 +197,11 @@ export function toErrorResponse(error: unknown): Response {
       );
     }
   }
+
+  logError("api.unhandled_error", {
+    error: error instanceof Error ? error.message : String(error),
+    stack: error instanceof Error ? error.stack : undefined,
+  });
 
   const isProduction = process.env.NODE_ENV === "production";
   const fallbackMessage =

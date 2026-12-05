@@ -1,301 +1,172 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 import { AdminDashboardCharts } from "@/components/admin/charts/admin-dashboard-charts";
-import { prisma } from "@/core/db/prisma";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getPlatformAdminDashboardAnalytics } from "@/domains/analytics/organizer";
 
 const TREND_DAYS = 30;
 
-function toDayKey(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
-
-function toDayLabel(date: Date) {
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-}
-
 export default async function AdminDashboardPage() {
-  const trendStart = new Date();
-  trendStart.setDate(trendStart.getDate() - (TREND_DAYS - 1));
-  trendStart.setHours(0, 0, 0, 0);
-
-  const [
-    usersCount,
-    organizationsCount,
-    eventsCount,
-    activeSessionsCount,
-    recentAuditEvents,
-    newestUsers,
-    usersInTrend,
-    eventsInTrend,
-    sessionsInTrend,
-    eventStatusRows,
-    auditActionsInTrend,
-    verificationRows,
-  ] = await Promise.all([
-    prisma.user.count(),
-    prisma.organization.count(),
-    prisma.event.count(),
-    prisma.session.count({
-      where: {
-        expiresAt: {
-          gt: new Date(),
-        },
-      },
-    }),
-    prisma.auditEvent.findMany({
-      orderBy: {
-        createdAt: "desc",
-      },
-      take: 12,
-      select: {
-        id: true,
-        action: true,
-        scopeType: true,
-        scopeId: true,
-        targetType: true,
-        targetId: true,
-        createdAt: true,
-        actor: {
-          select: {
-            name: true,
-            email: true,
-          },
-        },
-      },
-    }),
-    prisma.user.findMany({
-      orderBy: {
-        createdAt: "desc",
-      },
-      take: 8,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        createdAt: true,
-        emailVerified: true,
-      },
-    }),
-    prisma.user.findMany({
-      where: {
-        createdAt: {
-          gte: trendStart,
-        },
-      },
-      select: {
-        createdAt: true,
-      },
-    }),
-    prisma.event.findMany({
-      where: {
-        createdAt: {
-          gte: trendStart,
-        },
-      },
-      select: {
-        createdAt: true,
-      },
-    }),
-    prisma.session.findMany({
-      where: {
-        createdAt: {
-          gte: trendStart,
-        },
-      },
-      select: {
-        createdAt: true,
-      },
-    }),
-    prisma.event.groupBy({
-      by: ["status"],
-      _count: {
-        _all: true,
-      },
-    }),
-    prisma.auditEvent.findMany({
-      where: {
-        createdAt: {
-          gte: trendStart,
-        },
-      },
-      select: {
-        action: true,
-      },
-    }),
-    prisma.user.groupBy({
-      by: ["emailVerified"],
-      _count: {
-        _all: true,
-      },
-    }),
-  ]);
-
-  const growthSeed = new Map<
-    string,
-    {
-      day: string;
-      users: number;
-      events: number;
-      sessions: number;
-    }
-  >();
-
-  for (let index = 0; index < TREND_DAYS; index += 1) {
-    const date = new Date(trendStart);
-    date.setDate(trendStart.getDate() + index);
-
-    growthSeed.set(toDayKey(date), {
-      day: toDayLabel(date),
-      users: 0,
-      events: 0,
-      sessions: 0,
-    });
-  }
-
-  for (const user of usersInTrend) {
-    const bucket = growthSeed.get(toDayKey(user.createdAt));
-    if (bucket) {
-      bucket.users += 1;
-    }
-  }
-
-  for (const event of eventsInTrend) {
-    const bucket = growthSeed.get(toDayKey(event.createdAt));
-    if (bucket) {
-      bucket.events += 1;
-    }
-  }
-
-  for (const session of sessionsInTrend) {
-    const bucket = growthSeed.get(toDayKey(session.createdAt));
-    if (bucket) {
-      bucket.sessions += 1;
-    }
-  }
-
-  const eventStatusBreakdown = eventStatusRows.map((row) => ({
-    label: row.status,
-    value: row._count._all,
-  }));
-
-  const auditActionCount = new Map<string, number>();
-  for (const audit of auditActionsInTrend) {
-    auditActionCount.set(audit.action, (auditActionCount.get(audit.action) ?? 0) + 1);
-  }
-
-  const auditActionBreakdown = Array.from(auditActionCount.entries())
-    .map(([label, value]) => ({
-      label,
-      value,
-    }))
-    .sort((left, right) => right.value - left.value)
-    .slice(0, 6);
-
-  const verifiedUsers =
-    verificationRows.find((row) => row.emailVerified)?._count._all ?? 0;
-  const unverifiedUsers =
-    verificationRows.find((row) => !row.emailVerified)?._count._all ?? 0;
+  const analytics = await getPlatformAdminDashboardAnalytics(TREND_DAYS);
 
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Platform Overview</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Monitor system health, governance events, and account growth from one admin workspace.
-        </p>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
+        <div>
+          <p className="text-xs font-medium text-[#575B66]">Platform Administration</p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
+            Platform Overview
+          </h1>
+          <p className="mt-1 text-sm text-[#575B66]">
+            SQL-aggregated platform growth, active session posture, and governance audit activity.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/admin/finance"
+            className="inline-flex h-10 items-center rounded-xl bg-[#0B0D11] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1E232B] whitespace-nowrap shrink-0"
+          >
+            Platform Finance
+          </Link>
+          <Link
+            href="/admin/moderation"
+            className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
+          >
+            Moderation Queue
+          </Link>
+        </div>
       </header>
 
       <main className="space-y-6">
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Card className="bg-linear-to-br from-orange-50 to-red-50">
-            <CardContent>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-orange-600">Users</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{usersCount}</p>
-            </CardContent>
-          </Card>
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Registered Users</p>
+            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
+              {analytics.usersCount}
+            </p>
+            <p className="mt-1 text-xs text-[#575B66] tabular-nums">
+              {analytics.emailVerification.verified} verified emails
+            </p>
+          </article>
 
-          <Card>
-            <CardContent>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Organizations</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{organizationsCount}</p>
-            </CardContent>
-          </Card>
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Organizations</p>
+            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
+              {analytics.organizationsCount}
+            </p>
+            <p className="mt-1 text-xs text-[#575B66]">Active organizer workspaces</p>
+          </article>
 
-          <Card>
-            <CardContent>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Events</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{eventsCount}</p>
-            </CardContent>
-          </Card>
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Total Events</p>
+            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
+              {analytics.eventsCount}
+            </p>
+            <p className="mt-1 text-xs text-[#575B66]">Across all statuses</p>
+          </article>
 
-          <Card>
-            <CardContent>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Active Sessions</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{activeSessionsCount}</p>
-            </CardContent>
-          </Card>
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Active Sessions</p>
+            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
+              {analytics.activeSessionsCount}
+            </p>
+            <p className="mt-1 text-xs text-[#575B66]">Unexpired authenticated sessions</p>
+          </article>
         </section>
 
         <AdminDashboardCharts
-          growthTrend={Array.from(growthSeed.values())}
-          eventStatusBreakdown={eventStatusBreakdown}
-          auditActionBreakdown={auditActionBreakdown}
-          emailVerification={{
-            verified: verifiedUsers,
-            unverified: unverifiedUsers,
-          }}
+          growthTrend={analytics.growthTrend}
+          eventStatusBreakdown={analytics.eventStatusBreakdown}
+          auditActionBreakdown={analytics.auditActionBreakdown}
+          emailVerification={analytics.emailVerification}
         />
 
         <section className="grid gap-6 xl:grid-cols-2">
           <Card>
-            <CardHeader>
-              <CardTitle>Recent Audit Activity</CardTitle>
-              <CardDescription>Latest audited actions across scope boundaries.</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between border-b border-[#E4E4DE] pb-4">
+              <div>
+                <CardTitle>Recent Audit Activity</CardTitle>
+                <CardDescription>Latest privileged actions across platform boundaries.</CardDescription>
+              </div>
+              <Link
+                href="/admin/audit"
+                className="text-xs font-semibold text-[#E24A22] hover:underline whitespace-nowrap shrink-0"
+              >
+                Full log
+              </Link>
             </CardHeader>
-            <CardContent>
-              {recentAuditEvents.length === 0 ? (
-                <p className="text-sm text-gray-500">No audit events recorded.</p>
+            <CardContent className="pt-5">
+              {analytics.recentAuditEvents.length === 0 ? (
+                <p className="text-sm text-[#575B66]">No audit events recorded.</p>
               ) : (
-                <div className="space-y-3">
-                  {recentAuditEvents.map((event) => (
-                    <article key={event.id} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                      <p className="text-sm font-semibold text-gray-900">{event.action}</p>
-                      <p className="mt-1 text-xs text-gray-500">
+                <ul className="divide-y divide-[#E4E4DE]">
+                  {analytics.recentAuditEvents.map((event) => (
+                    <li key={event.id} className="py-3 first:pt-0 last:pb-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-mono text-xs font-semibold text-[#0B0D11]">
+                          {event.action}
+                        </p>
+                        <span className="font-mono text-[11px] text-[#575B66] tabular-nums">
+                          {event.createdAt.toLocaleString()}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-mono text-xs text-[#575B66]">
                         {event.scopeType}:{event.scopeId} → {event.targetType}:{event.targetId}
                       </p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {event.actor?.name || event.actor?.email || "System"} ·{" "}
-                        {event.createdAt.toLocaleString()}
+                      <p className="mt-0.5 text-xs text-[#575B66]">
+                        Actor: {event.actor?.name || event.actor?.email || "System"}
                       </p>
-                    </article>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle>Newest Accounts</CardTitle>
-              <CardDescription>Freshly onboarded users and verification posture.</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between border-b border-[#E4E4DE] pb-4">
+              <div>
+                <CardTitle>Newest Accounts</CardTitle>
+                <CardDescription>Recent user registrations and email verification posture.</CardDescription>
+              </div>
+              <Link
+                href="/admin/users"
+                className="text-xs font-semibold text-[#E24A22] hover:underline whitespace-nowrap shrink-0"
+              >
+                Manage users
+              </Link>
             </CardHeader>
-            <CardContent>
-              {newestUsers.length === 0 ? (
-                <p className="text-sm text-gray-500">No users found.</p>
+            <CardContent className="pt-5">
+              {analytics.newestUsers.length === 0 ? (
+                <p className="text-sm text-[#575B66]">No users found.</p>
               ) : (
-                <div className="space-y-3">
-                  {newestUsers.map((user) => (
-                    <article key={user.id} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                      <p className="text-sm font-semibold text-gray-900">{user.name}</p>
-                      <p className="mt-1 text-xs text-gray-500">{user.email}</p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {user.emailVerified ? "Verified" : "Unverified"} · {user.createdAt.toLocaleString()}
-                      </p>
-                    </article>
+                <ul className="divide-y divide-[#E4E4DE]">
+                  {analytics.newestUsers.map((user) => (
+                    <li
+                      key={user.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[#0B0D11]">{user.name}</p>
+                        <p className="truncate font-mono text-xs text-[#575B66]">{user.email}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span
+                          className={`inline-flex rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                            user.emailVerified
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                              : "border-amber-300 bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {user.emailVerified ? "Verified" : "Unverified"}
+                        </span>
+                        <p className="mt-1 font-mono text-[11px] text-[#575B66] tabular-nums">
+                          {user.createdAt.toLocaleDateString()}
+                        </p>
+                      </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </CardContent>
           </Card>

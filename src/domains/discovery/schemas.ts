@@ -58,9 +58,9 @@ export const discoveryQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(50).optional(),
   })
   .refine(
-    (payload) => !(payload.dateFrom && payload.dateTo) || payload.dateFrom < payload.dateTo,
+    (payload) => !(payload.dateFrom && payload.dateTo) || payload.dateFrom <= payload.dateTo,
     {
-      message: "dateTo must be later than dateFrom.",
+      message: "dateTo must be on or after dateFrom.",
       path: ["dateTo"],
     },
   )

@@ -2,11 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Dinkinesh Events — Ticketing & Gate Operations",
+    id: "/",
+    name: "Dinkinesh — Live Events & Venue Operations",
     short_name: "Dinkinesh",
     description:
-      "Production event management, offline-resilient gate check-in, and digital pass platform.",
-    start_url: "/staff/checkin",
+      "Discover curated events, reserve tickets with instant holds, and manage venue gate check-in.",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait-primary",
@@ -18,17 +19,39 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/icon-192x192.png",
         sizes: "192x192",
         type: "image/png",
+        purpose: "any",
       },
       {
         src: "/icon-512x512.png",
         sizes: "512x512",
         type: "image/png",
+        purpose: "any",
       },
       {
         src: "/icon-maskable-512x512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
+      },
+    ],
+    shortcuts: [
+      {
+        name: "Discover Events",
+        short_name: "Discover",
+        url: "/discover",
+        description: "Browse upcoming conferences, concerts, and exhibitions",
+      },
+      {
+        name: "My Tickets",
+        short_name: "Tickets",
+        url: "/attendee/tickets",
+        description: "View digital passes and QR entry codes",
+      },
+      {
+        name: "Staff Gate Check-In",
+        short_name: "Check-In",
+        url: "/staff/checkin",
+        description: "Open venue gate ticket scanner",
       },
     ],
   };

@@ -135,7 +135,7 @@ export function AuthKineticShell({ children }: { children: ReactNode }) {
                 className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5"
                 aria-hidden="true"
               />
-              Back to Event Empire
+              Back to Dinkinesh
             </Link>
             <span className="font-mono text-[11px] tracking-wider text-white/55">
               Operations Registry
@@ -208,7 +208,7 @@ export function AuthKineticShell({ children }: { children: ReactNode }) {
               href="/"
               className="font-display text-base font-extrabold tracking-tight text-[#0B0D11]"
             >
-              Event Empire
+              Dinkinesh
             </Link>
             <Link
               href="/"

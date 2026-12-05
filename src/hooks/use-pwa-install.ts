@@ -1,36 +1,67 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+function subscribeStandaloneMode(callback: () => void) {
+  const media = window.matchMedia("(display-mode: standalone)");
+  media.addEventListener("change", callback);
+  window.addEventListener("appinstalled", callback);
+  return () => {
+    media.removeEventListener("change", callback);
+    window.removeEventListener("appinstalled", callback);
+  };
+}
+
+function getStandaloneSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    Boolean((navigator as { standalone?: boolean }).standalone)
+  );
+}
+
+function getServerStandaloneSnapshot(): boolean {
+  return false;
+}
+
+function subscribeNever() {
+  return () => {};
+}
+
+function getIOSSnapshot(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent);
+}
+
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [isIOS] = useState(() => {
-    if (typeof navigator === "undefined") return false;
-    return /iPad|iPhone|iPod/.test(navigator.userAgent);
-  });
+  const [installedViaPrompt, setInstalledViaPrompt] = useState(false);
+
+  const isStandalone = useSyncExternalStore(
+    subscribeStandaloneMode,
+    getStandaloneSnapshot,
+    getServerStandaloneSnapshot,
+  );
+  const isIOSDevice = useSyncExternalStore(
+    subscribeNever,
+    getIOSSnapshot,
+    () => false,
+  );
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      Boolean((navigator as { standalone?: boolean }).standalone);
-    setIsInstalled(standalone);
-
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setDeferredPrompt(event as BeforeInstallPromptEvent);
     };
 
     const onAppInstalled = () => {
-      setIsInstalled(true);
+      setInstalledViaPrompt(true);
       setDeferredPrompt(null);
     };
 
@@ -43,12 +74,15 @@ export function usePWAInstall() {
     };
   }, []);
 
+  const isInstalled = isStandalone || installedViaPrompt;
+
   const promptInstall = async (): Promise<boolean> => {
     if (!deferredPrompt) return false;
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === "accepted") {
       setDeferredPrompt(null);
+      setInstalledViaPrompt(true);
       return true;
     }
     return false;
@@ -57,7 +91,7 @@ export function usePWAInstall() {
   return {
     canInstall: Boolean(deferredPrompt) && !isInstalled,
     isInstalled,
-    isIOS: isIOS && !isInstalled,
+    isIOS: isIOSDevice && !isInstalled,
     promptInstall,
   };
 }

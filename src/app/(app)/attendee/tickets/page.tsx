@@ -1,7 +1,8 @@
 import { TicketTransferStatus } from "@prisma/client";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowUpRight, QrCode } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { prisma } from "@/core/db/prisma";
 import { formatDateTimeInTimezone } from "@/core/time/timezone";
@@ -39,6 +40,16 @@ function formatMoney(amount: number, currency: string) {
     currency,
     maximumFractionDigits: 2,
   }).format(amount);
+}
+
+function ticketStatusClass(status: string) {
+  if (status === "VALID") {
+    return "border-emerald-300 bg-emerald-50 text-emerald-700";
+  }
+  if (status === "USED") {
+    return "border-[#E4E4DE] bg-[#F3F2EE] text-[#575B66]";
+  }
+  return "border-rose-300 bg-rose-50 text-rose-700";
 }
 
 export default async function AttendeeTicketsPage({ searchParams }: AttendeeTicketsPageProps) {
@@ -117,126 +128,149 @@ export default async function AttendeeTicketsPage({ searchParams }: AttendeeTick
   }
 
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Your Tickets</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Tickets where you are an owner or designated attendee.
-        </p>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
+        <div>
+          <p className="text-xs font-medium text-[#575B66]">Attendee Passes</p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
+            Your Tickets
+          </h1>
+          <p className="mt-1 text-sm text-[#575B66]">
+            Entry QR codes, digital wallet passes, and transfer history.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/attendee/orders"
+            className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
+          >
+            Orders
+          </Link>
+          <Link
+            href="/discover"
+            className="inline-flex h-10 items-center rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
+          >
+            Browse Events
+          </Link>
+        </div>
       </header>
 
       <main>
         {tickets.length === 0 ? (
           <Card>
-            <CardContent className="py-12 text-center">
-              <p className="text-sm text-gray-500">You have no tickets yet.</p>
-              <div className="mt-4">
-                <Link
-                  href="/attendee/events"
-                  className="inline-flex rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
-                >
-                  Browse events
-                </Link>
-              </div>
+            <CardContent className="flex flex-col items-center justify-center py-14 text-center">
+              <QrCode className="h-8 w-8 text-[#575B66]" aria-hidden="true" />
+              <p className="mt-3 text-sm font-medium text-[#0B0D11]">You have no tickets yet.</p>
+              <p className="mt-1 text-xs text-[#575B66]">
+                Reserve an event pass to unlock QR entry and digital wallet downloads.
+              </p>
+              <Link
+                href="/discover"
+                className="mt-5 inline-flex h-10 items-center rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white hover:bg-[#C43A16]"
+              >
+                Discover events
+              </Link>
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <section className="grid gap-4 lg:grid-cols-2">
-              {tickets.map((ticket) => (
-                <Card key={ticket.id}>
-                  <CardHeader>
-                    <CardTitle className="text-base">{ticket.event.title}</CardTitle>
-                    <CardDescription>
-                      {formatDateTimeInTimezone(ticket.event.startAt, ticket.event.timezone)}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3 text-sm text-gray-500">
-                    {qrPreviewByTicketId.get(ticket.id) ? (
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">QR Preview</p>
-                        <div className="mt-2 flex items-center justify-center rounded-lg border border-gray-200 bg-white p-2">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={qrPreviewByTicketId.get(ticket.id)}
-                            alt={`Ticket ${ticket.id} QR preview`}
-                            className="h-24 w-24"
-                          />
+              {tickets.map((ticket) => {
+                const qrSrc = qrPreviewByTicketId.get(ticket.id);
+                return (
+                  <article
+                    key={ticket.id}
+                    className="flex flex-col justify-between rounded-2xl border border-[#E4E4DE] bg-white p-5 transition-colors hover:border-[#0B0D11]"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${ticketStatusClass(ticket.status)}`}
+                          >
+                            {ticket.status}
+                          </span>
+                          <span className="font-mono text-xs text-[#575B66]">
+                            {ticket.ticketClass.name} · {ticket.ticketClass.type}
+                          </span>
                         </div>
-                        <p className="mt-2 text-xs text-gray-500">Open ticket for full-size scan view.</p>
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">QR Preview</p>
-                        <p className="mt-1 text-xs text-gray-500">Open ticket to view and present your QR code.</p>
-                      </div>
-                    )}
 
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Ticket</p>
-                        <p className="mt-1 font-semibold text-gray-900">{ticket.id}</p>
-                        <p className="mt-1 text-xs">Status: {ticket.status}</p>
-                      </div>
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Class</p>
-                        <p className="mt-1 font-semibold text-gray-900">
-                          {ticket.ticketClass.name} ({ticket.ticketClass.type})
+                        <h2 className="font-display text-lg font-bold leading-snug text-[#0B0D11]">
+                          {ticket.event.title}
+                        </h2>
+                        <p className="text-xs text-[#575B66] tabular-nums">
+                          {formatDateTimeInTimezone(ticket.event.startAt, ticket.event.timezone)}
                         </p>
                       </div>
+
+                      <div className="shrink-0 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-1.5">
+                        {qrSrc ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={qrSrc}
+                            alt={`Ticket ${ticket.id} QR preview`}
+                            className="h-20 w-20 rounded-lg bg-white p-1"
+                          />
+                        ) : (
+                          <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-white text-[#575B66]">
+                            <QrCode className="h-7 w-7" aria-hidden="true" />
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Order</p>
-                      <p className="mt-1 text-gray-900">{ticket.order.id}</p>
-                      <p className="mt-1 text-xs">
-                        {ticket.order.status} / {formatMoney(Number(ticket.order.totalAmount.toString()), ticket.order.currency)}
-                      </p>
-                    </div>
+                    <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[#E4E4DE] pt-4 text-xs">
+                      <div>
+                        <dt className="text-[#575B66]">Order</dt>
+                        <dd className="mt-0.5 truncate font-mono font-medium text-[#0B0D11]">
+                          {ticket.order.id.slice(0, 12)}…
+                        </dd>
+                      </div>
+                      <div className="text-right">
+                        <dt className="text-[#575B66]">Total Paid</dt>
+                        <dd className="mt-0.5 font-mono font-semibold text-[#0B0D11] tabular-nums">
+                          {formatMoney(
+                            Number(ticket.order.totalAmount.toString()),
+                            ticket.order.currency,
+                          )}
+                        </dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-[#575B66]">Transfer Status</dt>
+                        <dd className="mt-0.5 text-[#0B0D11]">
+                          {ticket.transfers[0]
+                            ? `Pending transfer expires ${ticket.transfers[0].expiresAt.toLocaleString()}`
+                            : "No active transfer"}
+                        </dd>
+                      </div>
+                    </dl>
 
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">Transfer</p>
-                      <p className="mt-1">
-                        {ticket.transfers[0]
-                          ? `Pending until ${ticket.transfers[0].expiresAt.toLocaleString()}`
-                          : "No active transfer"}
-                      </p>
-                    </div>
-
-                    <div className="pt-1">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E4DE] pt-3.5">
+                      <span className="font-mono text-[11px] text-[#575B66]">
+                        ID: {ticket.id.slice(0, 10)}…
+                      </span>
                       <Link
                         href={`/attendee/tickets/${ticket.id}`}
-                        className="inline-flex rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0D11] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E232B] whitespace-nowrap shrink-0"
                       >
-                        Open ticket
+                        Open Pass &amp; Wallet
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
+                  </article>
+                );
+              })}
             </section>
 
             <PaginationControls
-              summary={`Page ${page} of ${totalPages} - ${totalTickets} tickets`}
+              summary={`Page ${page} of ${totalPages} · ${totalTickets} tickets`}
               previousHref={createPageHref(Math.max(1, page - 1))}
               nextHref={createPageHref(Math.min(totalPages, page + 1))}
             />
           </div>
         )}
       </main>
-
-      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-gray-900">Need another ticket?</h2>
-        <p className="mt-2 text-sm text-gray-500">Explore upcoming events and reserve instantly.</p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Link href="/attendee/events" className="text-sm font-semibold text-orange-500 hover:text-orange-600">
-            Discover events
-          </Link>
-          <Link href="/attendee/orders" className="text-sm font-semibold text-orange-500 hover:text-orange-600">
-            View orders
-          </Link>
-        </div>
-      </section>
     </div>
   );
 }

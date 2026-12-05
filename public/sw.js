@@ -1,10 +1,27 @@
-const CACHE_NAME = "dinkinesh-pwa-v1";
+const CACHE_NAME = "dinkinesh-pwa-v2";
 
 const PRECACHE_URLS = [
   "/offline",
   "/icon-192x192.png",
   "/icon-512x512.png",
+  "/icon-maskable-512x512.png",
   "/apple-touch-icon.png",
+  "/icon.svg",
+];
+
+const SENSITIVE_OR_AUTH_PREFIXES = [
+  "/api/",
+  "/staff",
+  "/organizer",
+  "/admin",
+  "/attendee",
+  "/context",
+  "/profile",
+  "/notifications",
+  "/login",
+  "/register",
+  "/onboarding",
+  "/_next/webpack-hmr",
 ];
 
 self.addEventListener("install", (event) => {
@@ -35,15 +52,21 @@ self.addEventListener("message", (event) => {
   }
 });
 
-function isBypassedRequest(requestUrl) {
-  const path = requestUrl.pathname;
+function isSensitiveOrDynamicPath(pathname) {
+  return SENSITIVE_OR_AUTH_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`),
+  );
+}
+
+function isCacheableStaticAsset(pathname) {
   return (
-    path.startsWith("/api/auth/") ||
-    path.startsWith("/api/payments/") ||
-    path.startsWith("/api/webhooks/") ||
-    path.startsWith("/api/health") ||
-    path.startsWith("/api/ready") ||
-    path.startsWith("/_next/webpack-hmr")
+    pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/images/") ||
+    pathname === "/icon-192x192.png" ||
+    pathname === "/icon-512x512.png" ||
+    pathname === "/icon-maskable-512x512.png" ||
+    pathname === "/apple-touch-icon.png" ||
+    pathname === "/icon.svg"
   );
 }
 
@@ -60,7 +83,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.origin !== self.location.origin || isBypassedRequest(url)) {
+  if (url.origin !== self.location.origin || isSensitiveOrDynamicPath(url.pathname)) {
     return;
   }
 
@@ -68,15 +91,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok && (url.pathname.startsWith("/staff/checkin") || url.pathname === "/offline")) {
+          if (response.ok && url.pathname === "/offline") {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
           }
           return response;
         })
         .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
           const offlinePage = await caches.match("/offline");
           return offlinePage || new Response("Offline", { status: 503 });
         }),
@@ -84,11 +105,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.endsWith(".png") ||
-    url.pathname.endsWith(".svg")
-  ) {
+  if (isCacheableStaticAsset(url.pathname)) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>

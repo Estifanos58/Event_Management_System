@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { logWarn } from "@/core/observability/logger";
+import { incrementCounter } from "@/core/observability/metrics";
 import {
   ensureRedisReady,
   RATE_LIMIT_ATOMIC_SCRIPT,
@@ -88,12 +90,16 @@ export async function evaluateRedisRateLimit(
   }
 
   const windowMs = Math.max(1_000, policy.windowSeconds * 1_000);
-  const rawResult = (await client.eval(
+  const rawResult = await client.eval(
     RATE_LIMIT_ATOMIC_SCRIPT,
     1,
     key,
     windowMs,
-  )) as [number | string, number | string];
+  );
+
+  if (!Array.isArray(rawResult) || rawResult.length < 2) {
+    throw new Error("Unexpected rate-limit eval response from Redis.");
+  }
 
   const current = Number(rawResult[0] ?? 1);
   const pttlMs = Number(rawResult[1] ?? windowMs);
@@ -162,12 +168,14 @@ export async function enforceApiRateLimit(
   try {
     decision = await evaluateRedisRateLimit(bucketKey, policy);
   } catch (error) {
-    if (process.env.NODE_ENV === "production") {
-      console.warn("[RateLimit] Redis degraded; applying bounded in-process rate limit", {
-        namespace: policy.namespace,
-        error: error instanceof Error ? error.message : "unknown",
-      });
-    }
+    await incrementCounter("dependency.failure", 1, {
+      dependency: "redis",
+      area: "rate_limit",
+    });
+    logWarn("security.rate_limit.redis_degraded", {
+      namespace: policy.namespace,
+      error: error instanceof Error ? error.message : "unknown",
+    });
     decision = evaluateMemoryRateLimit(bucketKey, policy);
   }
 

@@ -4,108 +4,16 @@ import { loadLocalEnvFiles } from "@/core/env-load";
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
   prismaMode?: "live" | "mock";
-  prismaSchemaReadyPromise?: Promise<void> | null;
 };
 
-async function ensureAdditiveSchemaReady(rawClient: PrismaClient): Promise<void> {
-  if (globalForPrisma.prismaSchemaReadyPromise) {
-    return globalForPrisma.prismaSchemaReadyPromise;
-  }
-
-  const run = async () => {
-    const checkRows = await rawClient.$queryRawUnsafe<
-      Array<{
-        has_event_category: boolean;
-        has_notif_lock: boolean;
-        has_webhook_lock: boolean;
-        has_payment_idx: boolean;
-      }>
-    >(`
-      SELECT
-        EXISTS (
-          SELECT 1 FROM information_schema.columns
-          WHERE table_schema = current_schema() AND table_name = 'Event' AND column_name = 'category'
-        ) AS has_event_category,
-        EXISTS (
-          SELECT 1 FROM information_schema.columns
-          WHERE table_schema = current_schema() AND table_name = 'NotificationDelivery' AND column_name = 'lockedAt'
-        ) AS has_notif_lock,
-        EXISTS (
-          SELECT 1 FROM information_schema.columns
-          WHERE table_schema = current_schema() AND table_name = 'WebhookOutboxEvent' AND column_name = 'lockedAt'
-        ) AS has_webhook_lock,
-        EXISTS (
-          SELECT 1 FROM pg_indexes
-          WHERE schemaname = current_schema() AND indexname = 'PaymentAttempt_one_active_per_order_idx'
-        ) AS has_payment_idx
-    `);
-
-    const status = checkRows[0];
-    if (
-      status &&
-      status.has_event_category &&
-      status.has_notif_lock &&
-      status.has_webhook_lock &&
-      status.has_payment_idx
-    ) {
-      return;
-    }
-
-    if (!status?.has_event_category) {
-      await rawClient.$executeRawUnsafe(
-        `ALTER TABLE "Event" ADD COLUMN IF NOT EXISTS "category" TEXT;`,
-      );
-      await rawClient.$executeRawUnsafe(
-        `CREATE INDEX IF NOT EXISTS "Event_category_idx" ON "Event"("category");`,
-      );
-    }
-
-    if (!status?.has_notif_lock) {
-      await rawClient.$executeRawUnsafe(
-        `ALTER TABLE "NotificationDelivery" ADD COLUMN IF NOT EXISTS "lockedAt" TIMESTAMP(3), ADD COLUMN IF NOT EXISTS "lockedBy" TEXT;`,
-      );
-      await rawClient.$executeRawUnsafe(
-        `CREATE INDEX IF NOT EXISTS "NotificationDelivery_status_lockedAt_nextAttemptAt_idx" ON "NotificationDelivery"("status", "lockedAt", "nextAttemptAt");`,
-      );
-    }
-
-    if (!status?.has_webhook_lock) {
-      await rawClient.$executeRawUnsafe(
-        `ALTER TABLE "WebhookOutboxEvent" ADD COLUMN IF NOT EXISTS "lockedAt" TIMESTAMP(3), ADD COLUMN IF NOT EXISTS "lockedBy" TEXT;`,
-      );
-      await rawClient.$executeRawUnsafe(
-        `CREATE INDEX IF NOT EXISTS "WebhookOutboxEvent_status_lockedAt_nextAttemptAt_idx" ON "WebhookOutboxEvent"("status", "lockedAt", "nextAttemptAt");`,
-      );
-    }
-
-    if (!status?.has_payment_idx) {
-      try {
-        await rawClient.$executeRawUnsafe(
-          `CREATE UNIQUE INDEX IF NOT EXISTS "PaymentAttempt_one_active_per_order_idx" ON "PaymentAttempt"("orderId") WHERE "status" IN ('INITIATED', 'PROCESSING', 'REQUIRES_ACTION', 'AUTHORIZED');`,
-        );
-      } catch (indexError) {
-        console.warn(
-          "[Prisma] Could not create PaymentAttempt_one_active_per_order_idx:",
-          indexError instanceof Error ? indexError.message : indexError,
-        );
-      }
-    }
-  };
-
-  const promise = run().catch((error) => {
-    globalForPrisma.prismaSchemaReadyPromise = null;
-    console.warn(
-      "[Prisma] Additive schema check failed:",
-      error instanceof Error ? error.message : error,
-    );
-  });
-
-  globalForPrisma.prismaSchemaReadyPromise = promise;
-  return promise;
+export function isProductionRuntimeWithoutBuild(): boolean {
+  const isNextBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+  const isTestRunner = process.argv.some((arg) => arg.includes("--test"));
+  return process.env.NODE_ENV === "production" && !isNextBuildPhase && !isTestRunner;
 }
 
 function createMockPrismaClient(): PrismaClient {
-  console.warn("[AI Studio] Database not connected — using in-memory no-op mock");
+  console.warn("[Prisma] Database not connected — using non-production in-memory no-op mock.");
 
   const emptyDelegate = {
     findMany: async () => [],
@@ -163,11 +71,19 @@ function createMockPrismaClient(): PrismaClient {
   return proxy;
 }
 
-function initPrismaClient(): { client: PrismaClient; mode: "live" | "mock" } {
-  loadLocalEnvFiles();
-  const databaseUrl = process.env.DATABASE_URL?.trim();
+export function initPrismaClientForEnv(
+  databaseUrlInput?: string,
+  productionRuntime = isProductionRuntimeWithoutBuild(),
+): { client: PrismaClient; mode: "live" | "mock" } {
+  const databaseUrl = databaseUrlInput?.trim();
 
   if (!databaseUrl) {
+    if (productionRuntime) {
+      throw new Error(
+        "DATABASE_URL is required in production runtime; refusing mock Prisma fallback.",
+      );
+    }
+
     return {
       client: createMockPrismaClient(),
       mode: "mock",
@@ -175,26 +91,15 @@ function initPrismaClient(): { client: PrismaClient; mode: "live" | "mock" } {
   }
 
   try {
-    const rawClient = new PrismaClient({
+    const client = new PrismaClient({
       log:
         process.env.NODE_ENV === "development"
           ? ["query", "warn", "error"]
           : ["error"],
     });
 
-    const extendedClient = rawClient.$extends({
-      query: {
-        $allModels: {
-          async $allOperations({ args, query }) {
-            await ensureAdditiveSchemaReady(rawClient);
-            return query(args);
-          },
-        },
-      },
-    }) as unknown as PrismaClient;
-
     return {
-      client: extendedClient,
+      client,
       mode: "live",
     };
   } catch (error) {
@@ -202,6 +107,13 @@ function initPrismaClient(): { client: PrismaClient; mode: "live" | "mock" } {
       "[Prisma] Failed to initialize PrismaClient:",
       error instanceof Error ? error.message : error,
     );
+
+    if (productionRuntime) {
+      throw error instanceof Error
+        ? error
+        : new Error("Failed to initialize PrismaClient in production runtime.");
+    }
+
     return {
       client: createMockPrismaClient(),
       mode: "mock",
@@ -211,21 +123,25 @@ function initPrismaClient(): { client: PrismaClient; mode: "live" | "mock" } {
 
 function getOrCreatePrismaClient(): PrismaClient {
   loadLocalEnvFiles();
-  const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim());
+  const databaseUrl = process.env.DATABASE_URL?.trim();
 
   if (globalForPrisma.prisma) {
-    if (globalForPrisma.prismaMode === "live" || !hasDatabaseUrl) {
+    if (globalForPrisma.prismaMode === "live" || !databaseUrl) {
       return globalForPrisma.prisma;
     }
   }
 
-  const initialized = initPrismaClient();
+  const initialized = initPrismaClientForEnv(databaseUrl);
   if (process.env.NODE_ENV !== "production" || initialized.mode === "live") {
     globalForPrisma.prisma = initialized.client;
     globalForPrisma.prismaMode = initialized.mode;
   }
 
   return initialized.client;
+}
+
+export function getPrismaConnectionMode(): "live" | "mock" {
+  return globalForPrisma.prismaMode ?? (process.env.DATABASE_URL?.trim() ? "live" : "mock");
 }
 
 export const prisma: PrismaClient = getOrCreatePrismaClient();

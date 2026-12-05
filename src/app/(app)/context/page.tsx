@@ -5,40 +5,44 @@ export default async function ContextPage() {
   const snapshot = await requireDashboardSnapshot();
 
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Choose Your Context</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Switch between organization, event, and account scopes before opening restricted areas.
+    <div className="space-y-6">
+      <header className="border-b border-[#E4E4DE] pb-5">
+        <p className="text-xs font-medium text-[#575B66]">Access Scope</p>
+        <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
+          Choose Your Context
+        </h1>
+        <p className="mt-1 text-sm text-[#575B66]">
+          Switch between organization, event staff, and attendee scopes before opening restricted workspaces.
         </p>
       </header>
 
       <main>
-        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="space-y-3">
+        <section className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <ul className="divide-y divide-[#E4E4DE]">
             {snapshot.contexts.map((context) => (
-              <form
-                key={`${context.type}:${context.id}`}
-                action={switchContextFormAction}
-                className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-gray-900">{context.label}</p>
-                  <p className="text-xs uppercase tracking-[0.12em] text-gray-500">
-                    {context.type} / {context.role}
-                  </p>
-                </div>
-                <input type="hidden" name="contextType" value={context.type} />
-                <input type="hidden" name="contextId" value={context.id} />
-                <button
-                  type="submit"
-                  className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+              <li key={`${context.type}:${context.id}`} className="py-3.5 first:pt-0 last:pb-0">
+                <form
+                  action={switchContextFormAction}
+                  className="flex flex-wrap items-center justify-between gap-3"
                 >
-                  Activate
-                </button>
-              </form>
+                  <div className="min-w-0">
+                    <p className="font-display text-sm font-bold text-[#0B0D11]">{context.label}</p>
+                    <p className="mt-0.5 font-mono text-xs uppercase text-[#575B66]">
+                      {context.type} · {context.role}
+                    </p>
+                  </div>
+                  <input type="hidden" name="contextType" value={context.type} />
+                  <input type="hidden" name="contextId" value={context.id} />
+                  <button
+                    type="submit"
+                    className="inline-flex h-9 items-center rounded-xl bg-[#0B0D11] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E232B] whitespace-nowrap shrink-0"
+                  >
+                    Activate
+                  </button>
+                </form>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       </main>
     </div>

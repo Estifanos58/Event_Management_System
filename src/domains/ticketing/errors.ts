@@ -13,7 +13,10 @@ export type TicketingDomainErrorCode =
   | "DUPLICATE_PURCHASE"
   | "INVALID_STATE"
   | "UNPROCESSABLE_TICKETING"
-  | "UNAUTHORIZED_WEBHOOK";
+  | "UNAUTHORIZED_WEBHOOK"
+  | "PROVIDER_NOT_CONFIGURED"
+  | "INTEGRATION_PROVIDER_NOT_SUPPORTED"
+  | "PROVIDER_VERIFICATION_UNAVAILABLE";
 
 export class TicketingDomainError extends Error {
   status: number;

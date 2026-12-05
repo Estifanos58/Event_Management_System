@@ -10,6 +10,7 @@ import { writeAuditEvent } from "@/core/audit/audit";
 import { ChapaApiError } from "@/core/chapa/client";
 import { prisma } from "@/core/db/prisma";
 import { env } from "@/core/env";
+import { logWarn } from "@/core/observability/logger";
 import {
   extractTraceContextFromMetadata,
   getTraceMetadataFromContext,
@@ -896,8 +897,13 @@ export async function getMyOrderPaymentStatus(
       if (refreshedOrder) {
         order = refreshedOrder;
       }
-    } catch {
-      // Ignore transient sync errors here; caller receives persisted snapshot.
+    } catch (error) {
+      logWarn("payments.status_sync.transient_failure", {
+        orderId,
+        paymentAttemptId: latestAttempt.id,
+        provider: latestAttempt.provider,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

@@ -1,7 +1,6 @@
 import {
   CheckInStatus,
   OrderStatus,
-  PaymentAttemptStatus,
   Prisma,
   RefundStatus,
   ReservationStatus,
@@ -417,7 +416,7 @@ export async function getEventAdvancedAnalytics(
     prisma.reservation.count({
       where: {
         eventId,
-        status: { in: [ReservationStatus.PENDING, ReservationStatus.CONVERTED] },
+        status: { in: [ReservationStatus.PENDING, ReservationStatus.CONFIRMED] },
       },
     }),
     prisma.order.count({ where: { eventId } }),

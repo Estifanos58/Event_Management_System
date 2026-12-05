@@ -30,6 +30,19 @@ type StaffEventOperationsPageProps = {
   }>;
 };
 
+function scanStatusTextClass(status: string) {
+  if (status === "ACCEPTED") {
+    return "text-emerald-700";
+  }
+  if (status === "REJECTED") {
+    return "text-rose-700";
+  }
+  if (status === "DUPLICATE") {
+    return "text-amber-700";
+  }
+  return "text-[#575B66]";
+}
+
 export default async function StaffEventOperationsPage({
   params,
 }: StaffEventOperationsPageProps) {
@@ -39,7 +52,7 @@ export default async function StaffEventOperationsPage({
   if (!snapshot) {
     return (
       <Card>
-        <CardContent className="py-8 text-sm text-gray-500">
+        <CardContent className="py-10 text-sm text-[#575B66]">
           Event operations are unavailable in the current context.
         </CardContent>
       </Card>
@@ -91,42 +104,43 @@ export default async function StaffEventOperationsPage({
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Staff Event Operations</CardTitle>
-          <CardDescription>
-            Check-in and incident console for {event.title}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Event status</p>
-            <p className="mt-2 text-xl font-semibold text-gray-900">{event.status}</p>
-          </div>
+      <header className="border-b border-[#E4E4DE] pb-5">
+        <p className="font-mono text-xs font-medium text-[#575B66]">
+          Staff Gate Console · {event.status}
+        </p>
+        <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
+          {event.title}
+        </h1>
+        <p className="mt-1 text-sm text-[#575B66] tabular-nums">
+          {formatDateTimeInTimezone(event.startAt, event.timezone)} –{" "}
+          {formatDateTimeInTimezone(event.endAt, event.timezone)} ({event.timezone})
+        </p>
+      </header>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Registered gates</p>
-            <p className="mt-2 text-xl font-semibold text-gray-900">{gates.length}</p>
-          </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="text-xs font-medium text-[#575B66]">Event Status</p>
+          <p className="mt-2 font-display text-2xl font-bold text-[#0B0D11]">{event.status}</p>
+        </article>
+        <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="text-xs font-medium text-[#575B66]">Registered Gates</p>
+          <p className="mt-2 font-display text-2xl font-bold text-[#0B0D11] tabular-nums">
+            {gates.length}
+          </p>
+        </article>
+        <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="text-xs font-medium text-[#575B66]">Recent Scans Logged</p>
+          <p className="mt-2 font-display text-2xl font-bold text-[#0B0D11] tabular-nums">
+            {recentCheckIns.length}
+          </p>
+        </article>
+        <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="text-xs font-medium text-[#575B66]">Timezone</p>
+          <p className="mt-2 font-mono text-sm font-semibold text-[#0B0D11]">{event.timezone}</p>
+        </article>
+      </section>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Recent scans</p>
-            <p className="mt-2 text-xl font-semibold text-gray-900">{recentCheckIns.length}</p>
-          </div>
-
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Window ({event.timezone})</p>
-            <p className="mt-2 text-xs text-gray-900">
-              {formatDateTimeInTimezone(event.startAt, event.timezone)}
-            </p>
-            <p className="mt-1 text-xs text-gray-500">
-              to {formatDateTimeInTimezone(event.endAt, event.timezone)}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <StaffCheckInOpsConsole
           key={`ops-${event.id}`}
           eventId={event.id}
@@ -138,40 +152,46 @@ export default async function StaffEventOperationsPage({
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b border-[#E4E4DE] pb-4">
           <CardTitle>Recent Check-In History</CardTitle>
           <CardDescription>
-            Latest persisted scans for this event from all staff scanners.
+            Latest persisted scans across all gates and offline synchronizations.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           {recentCheckIns.length === 0 ? (
-            <p className="text-sm text-gray-500">No check-ins have been recorded yet.</p>
+            <p className="text-sm text-[#575B66]">No check-ins have been recorded yet.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-full border-collapse text-sm">
+              <table className="w-full min-w-[600px] border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-widest text-gray-500">
+                  <tr className="border-b border-[#E4E4DE] text-left text-xs font-semibold text-[#575B66]">
                     <th className="py-2 pr-4">Status</th>
                     <th className="py-2 pr-4">Gate</th>
                     <th className="py-2 pr-4">Attendee</th>
                     <th className="py-2 pr-4">Scanner</th>
-                    <th className="py-2">Time</th>
+                    <th className="py-2 text-right">Time</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-[#E4E4DE]">
                   {recentCheckIns.map((entry) => (
-                    <tr key={entry.id} className="border-b border-gray-200/60 align-top">
-                      <td className="py-3 pr-4 text-gray-500">
-                        <p>{entry.status}</p>
-                        {entry.reason ? <p className="mt-1 text-xs">{entry.reason}</p> : null}
+                    <tr key={entry.id} className="align-top">
+                      <td className="py-3 pr-4">
+                        <p className={`font-mono text-xs font-semibold ${scanStatusTextClass(entry.status)}`}>
+                          {entry.status}
+                        </p>
+                        {entry.reason ? (
+                          <p className="mt-0.5 text-xs text-[#575B66]">{entry.reason}</p>
+                        ) : null}
                       </td>
-                      <td className="py-3 pr-4 text-gray-500">{entry.gate.name}</td>
-                      <td className="py-3 pr-4 text-gray-500">
+                      <td className="py-3 pr-4 font-medium text-[#0B0D11]">{entry.gate.name}</td>
+                      <td className="py-3 pr-4 text-[#575B66]">
                         {entry.ticket.attendee.name || "Unnamed attendee"}
                       </td>
-                      <td className="py-3 pr-4 text-gray-500">{entry.scanner.name || "Unknown"}</td>
-                      <td className="py-3 text-gray-500">
+                      <td className="py-3 pr-4 text-[#575B66]">
+                        {entry.scanner.name || "Unknown"}
+                      </td>
+                      <td className="py-3 text-right font-mono text-xs text-[#575B66] tabular-nums">
                         {formatDateTimeInTimezone(entry.scannedAt, event.timezone)}
                       </td>
                     </tr>

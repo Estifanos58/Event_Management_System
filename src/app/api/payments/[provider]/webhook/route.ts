@@ -1,8 +1,14 @@
 import { env } from "@/core/env";
 import { runApiWithObservability } from "@/core/observability/http";
 import { enforceApiRateLimit } from "@/core/security/rate-limit";
-import { assertWebhookReplayProtection } from "@/core/security/webhook-replay";
-import { toIntegrationErrorResponse } from "@/domains/integrations/errors";
+import {
+  assertWebhookReplayProtection,
+  releaseWebhookReplayProtection,
+} from "@/core/security/webhook-replay";
+import {
+  IntegrationDomainError,
+  toIntegrationErrorResponse,
+} from "@/domains/integrations/errors";
 import {
   ingestInboundProviderCallback,
   markInboundProviderEventFailed,
@@ -12,14 +18,23 @@ import {
   getPaymentProviderAdapter,
   normalizePaymentProviderId,
 } from "@/domains/payments/providers/registry";
-import { toTicketingErrorResponse } from "@/domains/ticketing/errors";
+import { TicketingDomainError, toTicketingErrorResponse } from "@/domains/ticketing/errors";
 import { processProviderWebhook } from "@/domains/ticketing/service";
+
+function isTransientWebhookError(error: unknown): boolean {
+  if (error instanceof TicketingDomainError || error instanceof IntegrationDomainError) {
+    return error.status >= 500;
+  }
+  return true;
+}
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ provider: string }> },
 ) {
   return runApiWithObservability(request, "payments.provider.webhook", async () => {
+    let replayKeyToRelease: string | null = null;
+
     try {
       const { provider: rawProvider } = await params;
       const providerId = normalizePaymentProviderId(rawProvider);
@@ -68,7 +83,7 @@ export async function POST(
 
       const extracted = adapter.extractWebhookPayload(body);
 
-      await assertWebhookReplayProtection({
+      const replayGuard = await assertWebhookReplayProtection({
         providerType: "PAYMENT",
         provider: providerId,
         headers: request.headers,
@@ -76,6 +91,10 @@ export async function POST(
         signature: signature ?? undefined,
         providerEventId: extracted?.providerEventId,
       });
+
+      if (replayGuard.acquiredLock) {
+        replayKeyToRelease = replayGuard.replayCacheKey;
+      }
 
       const ingestResult = await ingestInboundProviderCallback({
         providerType: "PAYMENT",
@@ -87,6 +106,7 @@ export async function POST(
       });
 
       if (!ingestResult.shouldProcess) {
+        replayKeyToRelease = null;
         return Response.json({
           result: {
             idempotent: true,
@@ -118,10 +138,16 @@ export async function POST(
         status: result.status,
       });
 
+      replayKeyToRelease = null;
+
       return Response.json({
         result,
       });
     } catch (error) {
+      if (replayKeyToRelease && isTransientWebhookError(error)) {
+        await releaseWebhookReplayProtection(replayKeyToRelease);
+      }
+
       const integrationResponse = toIntegrationErrorResponse(error);
 
       if (integrationResponse.status !== 500) {

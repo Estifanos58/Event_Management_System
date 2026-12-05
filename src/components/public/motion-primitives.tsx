@@ -488,13 +488,13 @@ const OPERATIONS_PHASES = [
   {
     id: "holds",
     number: "01",
-    title: "Concurrent Ticket Holds",
-    kicker: "Inventory Integrity",
+    title: "Tiered Ticketing & Seat Holds",
+    kicker: "Inventory & Waitlist",
     summary:
-      "Atomic tier reservations lock seats per checkout attempt with a 10-minute hold window and automatic release of abandoned carts.",
+      "Configure early-bird, VIP, and general tiers with atomic 10-minute checkout locks and automated waitlist promotion when capacity frees.",
     highlights: [
-      "Per-ticket-class capacity enforcement",
-      "Partial unique constraints prevent double holds",
+      "Per-ticket-class capacity & release windows",
+      "Atomic concurrency locks prevent overselling",
     ],
     metrics: [
       { label: "Hold window", value: "10 min TTL" },
@@ -505,30 +505,30 @@ const OPERATIONS_PHASES = [
   {
     id: "payments",
     number: "02",
-    title: "Idempotent Checkout",
+    title: "Chapa, Telebirr, CBE Birr & SantimPay",
     kicker: "Payment Reliability",
     summary:
-      "Verified provider webhooks, deduplicated payment attempts, and guarded refund limits protect completed orders from race conditions.",
+      "Accept regional and international payments through idempotent checkout flows, HMAC-SHA256 webhook verification, and guarded refund limits.",
     highlights: [
-      "HMAC-SHA256 provider callback verification",
-      "Concurrent refund balance protection",
+      "Chapa, Telebirr, CBE Birr & SantimPay adapters",
+      "Replay protection with transient failure recovery",
     ],
     metrics: [
+      { label: "Providers", value: "4 gateways" },
+      { label: "Webhooks", value: "HMAC-SHA256" },
       { label: "Deduplication", value: "Idempotent keys" },
-      { label: "Refund guard", value: "Locked balance" },
-      { label: "Webhooks", value: "Signed & retried" },
     ],
   },
   {
     id: "gates",
     number: "03",
-    title: "Signed QR & Offline Gates",
-    kicker: "Venue Check-In",
+    title: "Signed QR & Offline Gate Check-In",
+    kicker: "Venue Access Control",
     summary:
-      "Cryptographically signed QR tokens validate ticket-class gate permissions instantly and reconcile offline burst scans once connectivity returns.",
+      "Cryptographically signed QR passes validate per-gate tier permissions instantly and sync queued offline burst scans when connectivity returns.",
     highlights: [
       "Gate-level ticket class access matrix",
-      "Deterministic timestamp conflict resolution",
+      "Deterministic timestamp duplicate rejection",
     ],
     metrics: [
       { label: "Verification", value: "Signed QR tokens" },
@@ -539,18 +539,18 @@ const OPERATIONS_PHASES = [
   {
     id: "settlements",
     number: "04",
-    title: "Auditable Payout Ledger",
+    title: "Real-Time Analytics & Settlement Ledger",
     kicker: "Financial Governance",
     summary:
-      "Every completed order, platform fee, refund, and payout disbursement appends to an immutable organization settlement ledger.",
+      "Track live sales velocity, gate check-in throughput, platform fees, refunds, and payouts inside an append-only organization ledger.",
     highlights: [
-      "Multi-currency regional organization hubs",
-      "Append-only audit log for every state change",
+      "Live attendance & ticket tier conversion rates",
+      "Immutable per-event audit and payout trail",
     ],
     metrics: [
+      { label: "Telemetry", value: "Live gate metrics" },
       { label: "Accounting", value: "Per-event ledger" },
       { label: "Compliance", value: "Append-only audit" },
-      { label: "Schedules", value: "Event-timezone" },
     ],
   },
 ] as const;

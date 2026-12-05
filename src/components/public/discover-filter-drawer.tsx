@@ -33,7 +33,7 @@ export function DiscoverFilterShell({
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
-          className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-[#575B66] transition-colors hover:bg-[#F1F1EE] hover:text-[#0B0D11] xl:hidden"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#575B66] transition-colors hover:bg-[#F1F1EE] hover:text-[#0B0D11] xl:hidden"
         >
           {mobileOpen ? "Hide" : "Filters"}
           <ChevronDown

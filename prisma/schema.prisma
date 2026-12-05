@@ -453,6 +453,7 @@ model Event {
   venueName   String?
   venueAddress String?
   virtualMeetingUrl String?
+  venueLayout Json?
   totalCapacity Int?
   waitlistEnabled Boolean     @default(false)
   slug        String?         @unique
@@ -694,7 +695,9 @@ model Order {
   tickets         Ticket[]
 
   @@index([orgId, status])
+  @@index([orgId, status, currency])
   @@index([eventId, status])
+  @@index([eventId, status, currency, completedAt])
   @@index([buyerUserId, status])
   @@index([checkoutSessionFingerprint])
 }
@@ -816,6 +819,7 @@ model CheckInEvent {
   scanner User   @relation("ScannerCheckInEvents", fields: [scannedBy], references: [id], onDelete: Restrict)
 
   @@index([eventId, scannedAt])
+  @@index([eventId, status, scannedAt])
   @@index([gateId, scannedAt])
   @@index([ticketId, status])
   @@unique([eventId, clientScanId])

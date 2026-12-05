@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ScopeType } from "@prisma/client";
+import { ArrowUpRight, Compass, Ticket } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
 import { formatDateTimeInTimezone } from "@/core/time/timezone";
@@ -8,8 +9,7 @@ import type { DiscoveryListResult } from "@/domains/discovery/types";
 import { listMyNotifications } from "@/domains/notifications/service";
 import { requireDashboardSnapshot } from "../../_lib/access";
 
-const FALLBACK_EVENT_COVER =
-  "https://images.unsplash.com/photo-1511578314322-379afb476865?w=1200&auto=format&fit=crop&q=70";
+const FALLBACK_EVENT_COVER = "/images/hero-gathering.jpg";
 
 type DashboardUpcomingTicket = {
   id: string;
@@ -60,7 +60,7 @@ export default async function AttendeeDashboardPage() {
           }
         : {
             href: "/context",
-            label: "Organizations",
+            label: "Switch organization",
           };
 
   const [ticketCount, activeReservations, pendingOrders, upcomingTickets, notifications, discover] =
@@ -140,79 +140,110 @@ export default async function AttendeeDashboardPage() {
     ];
 
   return (
-    <div className="space-y-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Your Overview</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Everything you need to keep track of your upcoming experiences.
+          <p className="text-xs font-medium text-[#575B66]">Attendee Workspace</p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
+            Your Overview
+          </h1>
+          <p className="mt-1 text-sm text-[#575B66]">
+            Active passes, pending checkouts, and curated events across Ethiopia and beyond.
           </p>
         </div>
 
-        <Link
-          href={organizationAction.href}
-          className="inline-flex h-11 items-center justify-center rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
-        >
-          {organizationAction.label}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/discover"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
+          >
+            <Compass className="h-4 w-4" aria-hidden="true" />
+            Discover Events
+          </Link>
+          <Link
+            href={organizationAction.href}
+            className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
+          >
+            {organizationAction.label}
+          </Link>
+        </div>
       </header>
 
-      <main className="space-y-8">
+      <main className="space-y-6">
         <section className="grid gap-4 sm:grid-cols-3">
-          <Card className="bg-linear-to-br from-orange-50 to-red-50">
-            <CardContent className="p-6">
-              <p className="text-sm font-medium text-orange-600">Total Tickets</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{ticketCount}</p>
-            </CardContent>
-          </Card>
-          <Card className="bg-gray-50">
-            <CardContent className="p-6">
-              <p className="text-sm font-medium text-gray-500">Active Reservations</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{activeReservations}</p>
-            </CardContent>
-          </Card>
-          <Card className="bg-gray-50">
-            <CardContent className="p-6">
-              <p className="text-sm font-medium text-gray-500">Pending Orders</p>
-              <p className="mt-2 text-4xl font-extrabold text-gray-900">{pendingOrders}</p>
-            </CardContent>
-          </Card>
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Total Tickets</p>
+            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
+              {ticketCount}
+            </p>
+            <p className="mt-1 text-xs text-[#575B66]">Issued &amp; transferred passes</p>
+          </article>
+
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Active Reservations</p>
+            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
+              {activeReservations}
+            </p>
+            <p className="mt-1 text-xs text-[#575B66]">Inventory holds waiting checkout</p>
+          </article>
+
+          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+            <p className="text-xs font-medium text-[#575B66]">Pending Orders</p>
+            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
+              {pendingOrders}
+            </p>
+            <p className="mt-1 text-xs text-[#575B66]">Awaiting payment confirmation</p>
+          </article>
         </section>
 
         <section className="grid gap-6 lg:grid-cols-2">
           <Card>
-            <CardHeader>
-              <CardTitle>Your Upcoming Events</CardTitle>
-              <CardDescription>Events you are attending soon.</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between border-b border-[#E4E4DE] pb-4">
+              <div>
+                <CardTitle>Upcoming Passes</CardTitle>
+                <CardDescription>Events you are scheduled to attend.</CardDescription>
+              </div>
+              <Link
+                href="/attendee/tickets"
+                className="text-xs font-semibold text-[#E24A22] hover:underline whitespace-nowrap shrink-0"
+              >
+                All tickets
+              </Link>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-5">
               {upcomingTickets.length === 0 ? (
-                <div className="flex h-32 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50">
-                  <p className="text-sm text-gray-500">No upcoming events yet.</p>
+                <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-dashed border-[#E4E4DE] bg-[#F8F8F6] text-center">
+                  <Ticket className="h-5 w-5 text-[#575B66]" aria-hidden="true" />
+                  <p className="mt-2 text-sm text-[#575B66]">No upcoming passes yet.</p>
                   <Link
                     href="/discover"
-                    className="mt-2 text-sm font-medium text-orange-500 hover:text-orange-600"
+                    className="mt-1.5 text-xs font-semibold text-[#E24A22] hover:underline"
                   >
-                    Discover events
+                    Browse live events
                   </Link>
                 </div>
               ) : (
-                <ul className="space-y-3">
+                <ul className="divide-y divide-[#E4E4DE]">
                   {upcomingTickets.map((ticket) => (
                     <li
                       key={ticket.id}
-                      className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm"
+                      className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                     >
-                      <p className="font-medium text-gray-900">{ticket.event.title}</p>
-                      <p className="mt-1 text-gray-500">
-                        {ticket.ticketClass.name} ({ticket.ticketClass.type}) /{" "}
-                        {formatDate(ticket.event.startAt, ticket.event.timezone)}
-                      </p>
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-sm font-bold text-[#0B0D11]">
+                          {ticket.event.title}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#575B66] tabular-nums">
+                          {ticket.ticketClass.name} ({ticket.ticketClass.type}) ·{" "}
+                          {formatDate(ticket.event.startAt, ticket.event.timezone)}
+                        </p>
+                      </div>
                       <Link
                         href={`/attendee/tickets/${ticket.id}`}
-                        className="mt-2 inline-block text-sm font-medium text-orange-500 hover:text-orange-600"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E4E4DE] bg-[#F8F8F6] px-2.5 text-xs font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
                       >
-                        View ticket
+                        Pass
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
                     </li>
                   ))}
@@ -222,24 +253,27 @@ export default async function AttendeeDashboardPage() {
           </Card>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="border-b border-[#E4E4DE] pb-4">
               <CardTitle>Recent Notifications</CardTitle>
-              <CardDescription>Latest delivery updates tied to your account.</CardDescription>
+              <CardDescription>Order confirmations, transfers, and reminders.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-5">
               {notifications.length === 0 ? (
-                <p className="text-sm text-gray-500">No notifications yet.</p>
+                <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-[#E4E4DE] bg-[#F8F8F6]">
+                  <p className="text-sm text-[#575B66]">No notifications yet.</p>
+                </div>
               ) : (
-                <ul className="space-y-3 text-sm">
+                <ul className="divide-y divide-[#E4E4DE] text-sm">
                   {notifications.map((notification) => (
-                    <li
-                      key={notification.id}
-                      className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2"
-                    >
-                      <p className="font-medium text-gray-900">{notification.subject ?? notification.type}</p>
-                      <p className="mt-1 text-gray-500">{notification.content}</p>
-                      <p className="mt-1 text-xs uppercase tracking-widest text-gray-500">
-                        {notification.channel} / {notification.status}
+                    <li key={notification.id} className="py-3 first:pt-0 last:pb-0">
+                      <p className="font-semibold text-[#0B0D11]">
+                        {notification.subject ?? notification.type}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs text-[#575B66]">
+                        {notification.content}
+                      </p>
+                      <p className="mt-1.5 font-mono text-[11px] text-[#575B66]">
+                        {notification.channel} · {notification.status}
                       </p>
                     </li>
                   ))}
@@ -251,52 +285,64 @@ export default async function AttendeeDashboardPage() {
 
         <section>
           <Card>
-            <CardHeader>
-              <CardTitle>Recommended Discover Picks</CardTitle>
-              <CardDescription>
-                Trending events currently open for attendee exploration.
-              </CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between border-b border-[#E4E4DE] pb-4">
+              <div>
+                <CardTitle>Recommended Discover Picks</CardTitle>
+                <CardDescription>
+                  Popular upcoming experiences open for reservation.
+                </CardDescription>
+              </div>
+              <Link
+                href="/attendee/events"
+                className="text-xs font-semibold text-[#E24A22] hover:underline whitespace-nowrap shrink-0"
+              >
+                Explore catalog
+              </Link>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-5">
               {!discover || discover.items.length === 0 ? (
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-[#575B66]">
                   No discover recommendations are available right now.
                 </p>
               ) : (
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2">
                   {discover.items.map((item) => (
-                    <article key={item.id} className="overflow-hidden rounded-xl border border-gray-200 bg-gray-50 text-sm">
-                      <div className="relative aspect-video w-full overflow-hidden bg-gray-100">
+                    <article
+                      key={item.id}
+                      className="group overflow-hidden rounded-xl border border-[#E4E4DE] bg-white transition-colors hover:border-[#0B0D11]"
+                    >
+                      <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F3F2EE]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={item.coverImageUrl ?? FALLBACK_EVENT_COVER}
                           alt={item.title}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                         />
-                        <div className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent" />
                       </div>
-                      <div className="px-4 py-3">
-                      <p className="text-xs uppercase tracking-widest text-gray-500">
-                        {item.venueMode} / {item.organizer.region}
-                      </p>
-                      <p className="mt-1 font-medium text-gray-900">{item.title}</p>
-                      <p className="mt-1 text-gray-500">
-                        {item.description ?? "No description available."}
-                      </p>
-                      <div className="mt-2 flex items-center gap-3">
-                        <Link
-                          href={`/attendee/events/${item.id}`}
-                          className="font-medium text-orange-500 hover:text-orange-600"
-                        >
-                          Open details
-                        </Link>
-                        <Link
-                          href={`/attendee/checkout/${item.id}`}
-                          className="font-medium text-orange-500 hover:text-orange-600"
-                        >
-                          Start checkout
-                        </Link>
-                      </div>
+                      <div className="p-4">
+                        <p className="font-mono text-[11px] font-medium text-[#575B66]">
+                          {item.venueMode} · {item.organizer.region}
+                        </p>
+                        <h3 className="mt-1 font-display text-base font-bold text-[#0B0D11]">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1 line-clamp-2 text-xs text-[#575B66]">
+                          {item.description ?? "Explore ticket tiers, venue seating, and schedule details."}
+                        </p>
+                        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                          <Link
+                            href={`/attendee/checkout/${item.id}`}
+                            className="inline-flex h-8 items-center rounded-lg bg-[#0B0D11] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1E232B] whitespace-nowrap shrink-0"
+                          >
+                            Book tickets
+                          </Link>
+                          <Link
+                            href={`/attendee/events/${item.id}`}
+                            className="inline-flex h-8 items-center rounded-lg border border-[#E4E4DE] px-3 text-xs font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
+                          >
+                            View details
+                          </Link>
+                        </div>
                       </div>
                     </article>
                   ))}

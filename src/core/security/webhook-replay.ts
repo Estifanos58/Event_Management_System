@@ -1,6 +1,13 @@
 import crypto from "node:crypto";
 import { env } from "@/core/env";
-import { ensureRedisReady, redis } from "@/core/redis/client";
+import { logError, logWarn } from "@/core/observability/logger";
+import { incrementCounter } from "@/core/observability/metrics";
+import {
+  ensureRedisReady,
+  isProductionRuntimeWithoutBuild,
+  redis,
+  type RedisClientLike,
+} from "@/core/redis/client";
 import { IntegrationDomainError } from "@/domains/integrations/errors";
 
 type WebhookReplayProtectionInput = {
@@ -10,6 +17,12 @@ type WebhookReplayProtectionInput = {
   rawBody: string;
   signature?: string | null;
   providerEventId?: string | null;
+  client?: RedisClientLike;
+};
+
+export type WebhookReplayGuardResult = {
+  replayCacheKey: string;
+  acquiredLock: boolean;
 };
 
 function toTimestampMs(rawValue: string): number | null {
@@ -66,7 +79,7 @@ function extractWebhookTimestamp(headers: Headers): number | null {
 
 export async function assertWebhookReplayProtection(
   input: WebhookReplayProtectionInput,
-) {
+): Promise<WebhookReplayGuardResult> {
   const timestampMs = extractWebhookTimestamp(input.headers);
 
   if (timestampMs !== null) {
@@ -93,21 +106,31 @@ export async function assertWebhookReplayProtection(
 
   const replayHash = crypto.createHash("sha256").update(replayKeySource).digest("hex");
   const replayCacheKey = `webhook_replay:${replayHash}`;
+  const client = input.client ?? redis;
+  const strictReplayStore = isProductionRuntimeWithoutBuild() || env.NODE_ENV === "production";
 
-  const redisReady = await ensureRedisReady(redis);
+  const redisReady = await ensureRedisReady(client);
   if (!redisReady) {
-    if (env.NODE_ENV === "production") {
+    await incrementCounter("dependency.failure", 1, {
+      dependency: "redis",
+      area: "webhook_replay",
+    });
+    logError("webhook.replay_store_unavailable", {
+      providerType: input.providerType,
+      provider: input.provider,
+    });
+    if (strictReplayStore) {
       throw new IntegrationDomainError(
         503,
         "WEBHOOK_REPLAY_STORE_UNAVAILABLE",
         "Replay protection cache is unavailable.",
       );
     }
-    return;
+    return { replayCacheKey, acquiredLock: false };
   }
 
   try {
-    const cacheResult = await redis.set(
+    const cacheResult = await client.set(
       replayCacheKey,
       "1",
       "EX",
@@ -122,17 +145,53 @@ export async function assertWebhookReplayProtection(
         "Potential webhook replay detected and blocked.",
       );
     }
+
+    return { replayCacheKey, acquiredLock: true };
   } catch (error) {
     if (error instanceof IntegrationDomainError) {
       throw error;
     }
 
-    if (env.NODE_ENV === "production") {
+    await incrementCounter("dependency.failure", 1, {
+      dependency: "redis",
+      area: "webhook_replay",
+    });
+    logError("webhook.replay_store_failed", {
+      providerType: input.providerType,
+      provider: input.provider,
+      error: error instanceof Error ? error.message : String(error),
+    });
+
+    if (strictReplayStore) {
       throw new IntegrationDomainError(
         503,
         "WEBHOOK_REPLAY_STORE_UNAVAILABLE",
         "Replay protection check failed.",
       );
     }
+
+    return { replayCacheKey, acquiredLock: false };
+  }
+}
+
+export async function releaseWebhookReplayProtection(
+  replayCacheKey?: string | null,
+  client: RedisClientLike = redis,
+): Promise<void> {
+  if (!replayCacheKey) {
+    return;
+  }
+
+  try {
+    const ready = await ensureRedisReady(client);
+    if (!ready) {
+      return;
+    }
+    await client.del(replayCacheKey);
+  } catch (error) {
+    logWarn("webhook.replay_lock_release_failed", {
+      replayCacheKey,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 }

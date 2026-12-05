@@ -31,6 +31,7 @@ function makeDiscoveryRow(overrides: Partial<DiscoveryEventRow>): DiscoveryEvent
     venueName: "Main Hall",
     venueAddress: "123 Bole Rd",
     virtualMeetingUrl: null,
+    venueLayout: null,
     totalCapacity: 100,
     waitlistEnabled: false,
     slug: "sample-event",

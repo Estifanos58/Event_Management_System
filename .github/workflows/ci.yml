@@ -8,16 +8,44 @@ on:
 
 jobs:
   verify:
-    name: Lint, Typecheck, Test & Build
+    name: Lint, Typecheck, Migrate, Test & Build
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dinkinesh_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d dinkinesh_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/eems_ci?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/dinkinesh_ci?schema=public
+      REDIS_URL: redis://localhost:6379
       BETTER_AUTH_SECRET: ci-only-placeholder-auth-secret-32chars-minimum
       BETTER_AUTH_URL: http://localhost:3000
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       CHECKIN_QR_SECRET: ci-only-placeholder-qr-secret-32chars
       CHAPA_BASE_URL: https://api.chapa.co/v1
+      CHAPA_SECRET_KEY: ch_test_ci_placeholder_key
+      CHAPA_WEBHOOK_SECRET: ch_test_ci_webhook_secret
       WS_ALLOWED_ORIGIN: http://localhost:3000
 
     steps:
@@ -36,13 +64,19 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      - name: Run database migrations
+        run: npx prisma migrate deploy
+
+      - name: Seed database and verify fixtures
+        run: npm run db:seed
+
       - name: Run ESLint
         run: npm run lint
 
       - name: Run TypeScript typecheck
         run: npm run typecheck
 
-      - name: Run unit test suite
+      - name: Run test suite
         run: npm test
 
       - name: Build Next.js application
