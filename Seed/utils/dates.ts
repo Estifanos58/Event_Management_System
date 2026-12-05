@@ -1,7 +1,13 @@
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-export const seedNow = new Date("2026-04-09T10:00:00.000Z");
+export function getSeedNow(): Date {
+  const current = new Date();
+  current.setUTCMinutes(0, 0, 0);
+  return current;
+}
+
+export const seedNow = getSeedNow();
 
 export function addHours(base: Date, hours: number) {
   return new Date(base.getTime() + hours * HOUR_MS);
@@ -19,8 +25,8 @@ export function subDays(base: Date, days: number) {
   return addDays(base, -days);
 }
 
-export function eventWindow(startOffsetDays: number, durationHours: number) {
-  const startAt = addDays(seedNow, startOffsetDays);
+export function eventWindow(startOffsetDays: number, durationHours: number, base: Date = seedNow) {
+  const startAt = addDays(base, startOffsetDays);
   const endAt = addHours(startAt, durationHours);
 
   return {

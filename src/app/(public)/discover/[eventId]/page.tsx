@@ -65,6 +65,11 @@ export default async function DiscoverEventDetailPage({
     type: ticketClass.type,
     priceLabel: formatMoney(ticketClass.price, ticketClass.currency),
     capacity: ticketClass.capacity,
+    remaining: ticketClass.remaining,
+    maxOrderQuantity: ticketClass.maxOrderQuantity,
+    salesStatus: ticketClass.salesStatus,
+    isAvailable: ticketClass.isAvailable,
+    unavailableReason: ticketClass.unavailableReason,
     salesWindowLabel: `${formatDateTime(ticketClass.salesStartAt, detail.timezone)} - ${formatDateTime(
       ticketClass.salesEndAt,
       detail.timezone,

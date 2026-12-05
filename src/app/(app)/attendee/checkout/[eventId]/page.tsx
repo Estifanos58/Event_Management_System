@@ -49,9 +49,11 @@ export default async function CheckoutPage({
   const validRequestedTier = detail.ticketClasses.find(
     (tc) => tc.id === query.ticketClassId,
   );
+  const firstAvailableTier = detail.ticketClasses.find((tc) => tc.isAvailable);
   const initialTicketClassId =
     validRequestedTier?.id ??
     initialReservation?.items[0]?.ticketClassId ??
+    firstAvailableTier?.id ??
     detail.ticketClasses[0]?.id;
 
   const parsedQty = Number(query.qty);

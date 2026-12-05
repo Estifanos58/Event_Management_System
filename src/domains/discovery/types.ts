@@ -1,5 +1,6 @@
 import { VenueMode } from "@prisma/client";
 import type { VenueLayout } from "@/domains/events/venue-layout";
+import type { TicketSalesStatus } from "@/domains/ticketing/availability";
 
 export type DiscoverySort = "relevance" | "date" | "popularity" | "rating" | "price";
 
@@ -192,6 +193,15 @@ export type DiscoverableEventDetail = {
     salesStartAt: string;
     salesEndAt: string;
     capacity: number;
+    perOrderLimit: number;
+    hidden: boolean;
+    soldCount: number;
+    activeHoldCount: number;
+    remaining: number;
+    maxOrderQuantity: number;
+    salesStatus: TicketSalesStatus;
+    isAvailable: boolean;
+    unavailableReason: string | null;
   }>;
   availability: DiscoveryAvailabilitySnapshot;
   feedbackSummary: DiscoveryFeedbackSummary;

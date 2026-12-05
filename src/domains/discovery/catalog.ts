@@ -7,6 +7,7 @@ import {
   getEventReputationSnapshot,
 } from "@/domains/discovery/feedback";
 import { parseVenueLayout } from "@/domains/events/venue-layout";
+import { evaluateTicketClassAvailability } from "@/domains/ticketing/availability";
 import {
   computePlatformScore,
   expandSearchTerms,
@@ -206,6 +207,8 @@ export async function getDiscoverableEventDetail(
           price: true,
           currency: true,
           capacity: true,
+          perOrderLimit: true,
+          hidden: true,
           salesStartAt: true,
           salesEndAt: true,
         },
@@ -222,7 +225,7 @@ export async function getDiscoverableEventDetail(
 
   const session = await getServerSessionOrNull().catch(() => null);
 
-  const [availability, feedbackState, reputation] = await Promise.all([
+  const [availability, feedbackState, reputation, soldByTier, holdsByTier] = await Promise.all([
     getEventAvailabilitySnapshot(event.id),
     buildEventFeedbackState(
       event.id,
@@ -230,7 +233,42 @@ export async function getDiscoverableEventDetail(
       parseFeedbackQueryInput(undefined),
     ),
     getEventReputationSnapshot(event.id),
+    prisma.ticket.groupBy({
+      by: ["ticketClassId"],
+      where: {
+        eventId: event.id,
+        status: {
+          in: [TicketStatus.VALID, TicketStatus.USED],
+        },
+      },
+      _count: {
+        _all: true,
+      },
+    }),
+    prisma.reservationItem.groupBy({
+      by: ["ticketClassId"],
+      where: {
+        reservation: {
+          eventId: event.id,
+          status: ReservationStatus.PENDING,
+          expiresAt: {
+            gt: now(),
+          },
+        },
+      },
+      _sum: {
+        quantity: true,
+      },
+    }),
   ]);
+
+  const soldCountMap = new Map(
+    soldByTier.map((row) => [row.ticketClassId, row._count._all]),
+  );
+  const holdCountMap = new Map(
+    holdsByTier.map((row) => [row.ticketClassId, row._sum.quantity ?? 0]),
+  );
+  const evaluationTime = now();
 
   return {
     id: event.id,
@@ -260,16 +298,49 @@ export async function getDiscoverableEventDetail(
       endAt: sessionItem.endAt.toISOString(),
       room: sessionItem.room,
     })),
-    ticketClasses: event.ticketClasses.map((ticketClass) => ({
-      id: ticketClass.id,
-      name: ticketClass.name,
-      type: ticketClass.type,
-      price: roundCurrency(toNumber(ticketClass.price)),
-      currency: ticketClass.currency,
-      salesStartAt: ticketClass.salesStartAt.toISOString(),
-      salesEndAt: ticketClass.salesEndAt.toISOString(),
-      capacity: ticketClass.capacity,
-    })),
+    ticketClasses: event.ticketClasses.map((ticketClass) => {
+      const soldCount = soldCountMap.get(ticketClass.id) ?? 0;
+      const activeHoldCount = holdCountMap.get(ticketClass.id) ?? 0;
+      const evaluation = evaluateTicketClassAvailability(
+        {
+          status: event.status,
+          ticketSalesPaused: event.ticketSalesPaused,
+          endAt: event.endAt,
+          remainingTickets: availability.remainingTickets,
+        },
+        {
+          id: ticketClass.id,
+          name: ticketClass.name,
+          capacity: ticketClass.capacity,
+          perOrderLimit: ticketClass.perOrderLimit,
+          salesStartAt: ticketClass.salesStartAt,
+          salesEndAt: ticketClass.salesEndAt,
+          soldCount,
+          activeHoldCount,
+        },
+        evaluationTime,
+      );
+
+      return {
+        id: ticketClass.id,
+        name: ticketClass.name,
+        type: ticketClass.type,
+        price: roundCurrency(toNumber(ticketClass.price)),
+        currency: ticketClass.currency,
+        salesStartAt: ticketClass.salesStartAt.toISOString(),
+        salesEndAt: ticketClass.salesEndAt.toISOString(),
+        capacity: ticketClass.capacity,
+        perOrderLimit: ticketClass.perOrderLimit,
+        hidden: ticketClass.hidden,
+        soldCount,
+        activeHoldCount,
+        remaining: evaluation.remaining,
+        maxOrderQuantity: evaluation.maxOrderQuantity,
+        salesStatus: evaluation.status,
+        isAvailable: evaluation.isAvailable,
+        unavailableReason: evaluation.reason,
+      };
+    }),
     availability,
     feedbackSummary: feedbackState.feedbackSummary,
     feedbackEligibility: feedbackState.feedbackEligibility,

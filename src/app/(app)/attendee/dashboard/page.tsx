@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { ScopeType } from "@prisma/client";
-import { ArrowUpRight, Compass, Ticket } from "lucide-react";
+import { ArrowUpRight, Clock3, Compass, ShoppingBag, Ticket } from "lucide-react";
+import {
+  MotionInteractiveCard,
+  MotionPageHeader,
+  MotionSection,
+  MotionStatCard,
+  MotionStatGrid,
+} from "@/components/motion/workspace-motion";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
 import { formatDateTimeInTimezone } from "@/core/time/timezone";
@@ -141,62 +148,56 @@ export default async function AttendeeDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
-        <div>
-          <p className="text-xs font-medium text-[#575B66]">Attendee Workspace</p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
-            Your Overview
-          </h1>
-          <p className="mt-1 text-sm text-[#575B66]">
-            Active passes, pending checkouts, and curated events across Ethiopia and beyond.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Link
-            href="/discover"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
-          >
-            <Compass className="h-4 w-4" aria-hidden="true" />
-            Discover Events
-          </Link>
-          <Link
-            href={organizationAction.href}
-            className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
-          >
-            {organizationAction.label}
-          </Link>
-        </div>
-      </header>
+      <MotionPageHeader
+        eyebrow="Attendee Workspace"
+        title="Your Overview"
+        description="Active passes, pending checkouts, and curated events across Ethiopia and beyond."
+        actions={
+          <>
+            <Link
+              href="/discover"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
+            >
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              Discover Events
+            </Link>
+            <Link
+              href={organizationAction.href}
+              className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
+            >
+              {organizationAction.label}
+            </Link>
+          </>
+        }
+      />
 
       <main className="space-y-6">
-        <section className="grid gap-4 sm:grid-cols-3">
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Total Tickets</p>
-            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
-              {ticketCount}
-            </p>
-            <p className="mt-1 text-xs text-[#575B66]">Issued &amp; transferred passes</p>
-          </article>
+        <MotionStatGrid className="grid gap-4 sm:grid-cols-3">
+          <MotionStatCard
+            label="Total Tickets"
+            value={ticketCount}
+            hint="Issued & transferred passes"
+            accent="terracotta"
+            icon={<Ticket className="h-4 w-4" aria-hidden="true" />}
+          />
+          <MotionStatCard
+            label="Active Reservations"
+            value={activeReservations}
+            hint="Inventory holds waiting checkout"
+            accent="emerald"
+            icon={<Clock3 className="h-4 w-4" aria-hidden="true" />}
+          />
+          <MotionStatCard
+            label="Pending Orders"
+            value={pendingOrders}
+            hint="Awaiting payment confirmation"
+            accent="amber"
+            icon={<ShoppingBag className="h-4 w-4" aria-hidden="true" />}
+          />
+        </MotionStatGrid>
 
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Active Reservations</p>
-            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
-              {activeReservations}
-            </p>
-            <p className="mt-1 text-xs text-[#575B66]">Inventory holds waiting checkout</p>
-          </article>
-
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Pending Orders</p>
-            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
-              {pendingOrders}
-            </p>
-            <p className="mt-1 text-xs text-[#575B66]">Awaiting payment confirmation</p>
-          </article>
-        </section>
-
-        <section className="grid gap-6 lg:grid-cols-2">
+        <MotionSection>
+          <section className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between border-b border-[#E4E4DE] pb-4">
               <div>
@@ -282,7 +283,9 @@ export default async function AttendeeDashboardPage() {
             </CardContent>
           </Card>
         </section>
+        </MotionSection>
 
+        <MotionSection delay={0.06}>
         <section>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between border-b border-[#E4E4DE] pb-4">
@@ -307,8 +310,8 @@ export default async function AttendeeDashboardPage() {
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
                   {discover.items.map((item) => (
+                    <MotionInteractiveCard key={item.id}>
                     <article
-                      key={item.id}
                       className="group overflow-hidden rounded-xl border border-[#E4E4DE] bg-white transition-colors hover:border-[#0B0D11]"
                     >
                       <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F3F2EE]">
@@ -316,7 +319,7 @@ export default async function AttendeeDashboardPage() {
                         <img
                           src={item.coverImageUrl ?? FALLBACK_EVENT_COVER}
                           alt={item.title}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       </div>
                       <div className="p-4">
@@ -345,12 +348,14 @@ export default async function AttendeeDashboardPage() {
                         </div>
                       </div>
                     </article>
+                    </MotionInteractiveCard>
                   ))}
                 </div>
               )}
             </CardContent>
           </Card>
         </section>
+        </MotionSection>
       </main>
     </div>
   );

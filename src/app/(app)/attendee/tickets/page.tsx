@@ -2,6 +2,12 @@ import { TicketTransferStatus } from "@prisma/client";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { ArrowUpRight, QrCode } from "lucide-react";
+import {
+  MotionInteractiveCard,
+  MotionPageHeader,
+  MotionStaggerList,
+  MotionStaggerRow,
+} from "@/components/motion/workspace-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { prisma } from "@/core/db/prisma";
@@ -129,32 +135,27 @@ export default async function AttendeeTicketsPage({ searchParams }: AttendeeTick
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
-        <div>
-          <p className="text-xs font-medium text-[#575B66]">Attendee Passes</p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
-            Your Tickets
-          </h1>
-          <p className="mt-1 text-sm text-[#575B66]">
-            Entry QR codes, digital wallet passes, and transfer history.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Link
-            href="/attendee/orders"
-            className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
-          >
-            Orders
-          </Link>
-          <Link
-            href="/discover"
-            className="inline-flex h-10 items-center rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
-          >
-            Browse Events
-          </Link>
-        </div>
-      </header>
+      <MotionPageHeader
+        eyebrow="Attendee Passes"
+        title="Your Tickets"
+        description="Entry QR codes, digital wallet passes, and transfer history."
+        actions={
+          <>
+            <Link
+              href="/attendee/orders"
+              className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
+            >
+              Orders
+            </Link>
+            <Link
+              href="/discover"
+              className="inline-flex h-10 items-center rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
+            >
+              Browse Events
+            </Link>
+          </>
+        }
+      />
 
       <main>
         {tickets.length === 0 ? (
@@ -175,12 +176,13 @@ export default async function AttendeeTicketsPage({ searchParams }: AttendeeTick
           </Card>
         ) : (
           <div className="space-y-5">
-            <section className="grid gap-4 lg:grid-cols-2">
+            <MotionStaggerList className="grid gap-4 lg:grid-cols-2">
               {tickets.map((ticket) => {
                 const qrSrc = qrPreviewByTicketId.get(ticket.id);
                 return (
+                  <MotionStaggerRow key={ticket.id}>
+                  <MotionInteractiveCard>
                   <article
-                    key={ticket.id}
                     className="flex flex-col justify-between rounded-2xl border border-[#E4E4DE] bg-white p-5 transition-colors hover:border-[#0B0D11]"
                   >
                     <div className="flex items-start justify-between gap-4">
@@ -259,9 +261,11 @@ export default async function AttendeeTicketsPage({ searchParams }: AttendeeTick
                       </Link>
                     </div>
                   </article>
+                  </MotionInteractiveCard>
+                  </MotionStaggerRow>
                 );
               })}
-            </section>
+            </MotionStaggerList>
 
             <PaginationControls
               summary={`Page ${page} of ${totalPages} · ${totalTickets} tickets`}

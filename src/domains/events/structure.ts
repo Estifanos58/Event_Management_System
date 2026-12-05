@@ -363,14 +363,11 @@ export async function createEventTicketClass(
 
   assertEditableStatus(event.status);
 
-  if (
-    parsedInput.salesStartAt.getTime() < event.startAt.getTime() ||
-    parsedInput.salesEndAt.getTime() > event.endAt.getTime()
-  ) {
+  if (parsedInput.salesEndAt.getTime() > event.endAt.getTime()) {
     throw new EventDomainError(
       422,
       "UNPROCESSABLE_EVENT",
-      "Ticket sales window must be within the event schedule window.",
+      "Ticket sales end time cannot be after the event end time.",
     );
   }
 

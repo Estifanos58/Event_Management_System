@@ -3,6 +3,11 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  MotionPageTransition,
+  WorkspaceMotionProvider,
+} from "@/components/motion/workspace-motion";
 import {
   ArrowLeftRight,
   Bell,
@@ -57,6 +62,7 @@ export function AppWorkspaceShell({
 }: AppWorkspaceShellProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   const primaryLinks: NavItem[] = [
     {
@@ -170,14 +176,22 @@ export function AppWorkspaceShell({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? "bg-[#E24A22] text-white"
+                      ? "text-white"
                       : "text-white/75 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{item.label}</span>
+                  {active ? (
+                    <motion.span
+                      layoutId="workspace-nav-active-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-[#E24A22]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <Icon className="relative z-10 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="relative z-10 truncate">{item.label}</span>
                 </Link>
               );
             })}
@@ -208,14 +222,22 @@ export function AppWorkspaceShell({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? "bg-[#E24A22] text-white"
+                      ? "text-white"
                       : "text-white/75 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{item.label}</span>
+                  {active ? (
+                    <motion.span
+                      layoutId="workspace-nav-active-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-[#E24A22]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <Icon className="relative z-10 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="relative z-10 truncate">{item.label}</span>
                 </Link>
               );
             })}
@@ -266,77 +288,93 @@ export function AppWorkspaceShell({
   );
 
   return (
-    <div className="flex min-h-screen w-full bg-[#F8F8F6] text-[#0B0D11]">
-      {/* Desktop Obsidian Sidebar */}
-      <aside
-        className="hidden w-64 shrink-0 border-r border-[#E4E4DE] lg:block"
-        aria-label="Primary workspace navigation"
-      >
-        <div className="sticky top-0 h-screen">{sidebarContent}</div>
-      </aside>
+    <WorkspaceMotionProvider>
+      <div className="flex min-h-screen w-full bg-[#F8F8F6] text-[#0B0D11]">
+        {/* Desktop Obsidian Sidebar */}
+        <aside
+          className="hidden w-64 shrink-0 border-r border-[#E4E4DE] lg:block"
+          aria-label="Primary workspace navigation"
+        >
+          <div className="sticky top-0 h-screen">{sidebarContent}</div>
+        </aside>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen ? (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
-          <div
-            className="fixed inset-0 bg-[#0B0D11]/60 backdrop-blur-[1px]"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] shadow-xl">
-            {sidebarContent}
-          </aside>
-        </div>
-      ) : null}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Compact Top Workspace Bar */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#E4E4DE] bg-white/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open workspace navigation"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] text-[#0B0D11] lg:hidden"
-            >
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </button>
-
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[#575B66]">
-                Workspace <span aria-hidden="true">·</span>{" "}
-                <span className="font-semibold text-[#0B0D11]">{activeContextLabel}</span>
-              </p>
+        {/* Mobile Drawer */}
+        <AnimatePresence>
+          {mobileMenuOpen ? (
+            <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
+              <motion.div
+                initial={prefersReducedMotion ? undefined : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="fixed inset-0 bg-[#0B0D11]/60 backdrop-blur-[1px]"
+                onClick={() => setMobileMenuOpen(false)}
+              />
+              <motion.aside
+                initial={prefersReducedMotion ? undefined : { x: "-100%" }}
+                animate={{ x: 0 }}
+                exit={prefersReducedMotion ? undefined : { x: "-100%" }}
+                transition={{ type: "spring", stiffness: 360, damping: 34 }}
+                className="relative z-10 h-full w-72 max-w-[85vw] shadow-xl"
+              >
+                {sidebarContent}
+              </motion.aside>
             </div>
-          </div>
+          ) : null}
+        </AnimatePresence>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <PWAInstallButton />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Compact Top Workspace Bar */}
+          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#E4E4DE] bg-white/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open workspace navigation"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] text-[#0B0D11] lg:hidden"
+              >
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              </button>
 
-            <Link
-              href="/notifications"
-              aria-label="Notifications"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E4DE] bg-white text-[#575B66] transition-colors hover:border-[#0B0D11] hover:text-[#0B0D11]"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-            </Link>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-[#575B66]">
+                  Workspace <span aria-hidden="true">·</span>{" "}
+                  <span className="font-semibold text-[#0B0D11]">{activeContextLabel}</span>
+                </p>
+              </div>
+            </div>
 
-            <Link
-              href="/profile"
-              aria-label="Profile settings"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E4E4DE] bg-[#F8F8F6] px-2.5 text-xs font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]"
-            >
-              <User className="h-3.5 w-3.5 text-[#575B66]" aria-hidden="true" />
-              <span className="hidden max-w-28 truncate sm:inline">{userName}</span>
-            </Link>
-          </div>
-        </header>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <PWAInstallButton />
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8" id="main-content">
-          <div className="mx-auto w-full max-w-6xl space-y-6">
-            {children}
-          </div>
-        </main>
+              <Link
+                href="/notifications"
+                aria-label="Notifications"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E4DE] bg-white text-[#575B66] transition-colors hover:border-[#0B0D11] hover:text-[#0B0D11]"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+              </Link>
+
+              <Link
+                href="/profile"
+                aria-label="Profile settings"
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E4E4DE] bg-[#F8F8F6] px-2.5 text-xs font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]"
+              >
+                <User className="h-3.5 w-3.5 text-[#575B66]" aria-hidden="true" />
+                <span className="hidden max-w-28 truncate sm:inline">{userName}</span>
+              </Link>
+            </div>
+          </header>
+
+          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8" id="main-content">
+            <div className="mx-auto w-full max-w-6xl space-y-6">
+              <MotionPageTransition routeKey={pathname}>
+                <div className="space-y-6">{children}</div>
+              </MotionPageTransition>
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
+    </WorkspaceMotionProvider>
   );
 }

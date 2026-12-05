@@ -1,4 +1,11 @@
 import Link from "next/link";
+import { Calendar, PauseCircle, Plus, Radio, Sparkles } from "lucide-react";
+import {
+  MotionPageHeader,
+  MotionSection,
+  MotionStatCard,
+  MotionStatGrid,
+} from "@/components/motion/workspace-motion";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { OrganizerDashboardCharts } from "@/components/organizer/analytics/organizer-dashboard-charts";
 import { prisma } from "@/core/db/prisma";
@@ -218,63 +225,73 @@ export default async function OrganizerDashboardPage() {
   const currency = ordersInTrend[0]?.currency ?? "USD";
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Organizer Hub</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Active context: <span className="font-semibold">{overview.activeContext.type}</span> / {overview.activeContext.id}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link href="/organizer/events/new" className="inline-flex h-10 items-center justify-center rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-orange-600 hover:shadow-md">
-            + New Event
-          </Link>
-          <Link href="/organizer/events" className="inline-flex h-10 items-center justify-center rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-900 shadow-sm transition-all hover:bg-gray-50">
-            Manage All
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="border-none shadow-sm bg-linear-to-br from-orange-50 to-red-50">
-          <CardContent className="p-6">
-            <p className="text-sm font-medium text-orange-600">Total Events</p>
-            <p className="mt-2 text-4xl font-extrabold text-gray-900">{totalEvents}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm bg-gray-50">
-          <CardContent className="p-6">
-            <p className="text-sm font-medium text-gray-500">Upcoming</p>
-            <p className="mt-2 text-4xl font-extrabold text-gray-900">{upcomingEvents.length}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm bg-gray-50">
-          <CardContent className="p-6">
-            <p className="text-sm font-medium text-gray-500">Live & Published</p>
-            <p className="mt-2 text-4xl font-extrabold text-gray-900">
-              {liveEvents.length} <span className="text-xl font-medium text-gray-400">/ {publishedEvents.length}</span>
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm bg-gray-50">
-          <CardContent className="p-6">
-            <p className="text-sm font-medium text-gray-500">Sales Paused</p>
-            <p className="mt-2 text-4xl font-extrabold text-gray-900">{pausedSalesEvents.length}</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <OrganizerDashboardCharts
-        currency={currency}
-        dailyTrend={Array.from(trendSeed.values())}
-        eventStatusBreakdown={eventStatusBreakdown}
-        topEvents={topEvents}
-        conversion={{
-          tickets: totals.tickets,
-          checkins: totals.checkins,
-        }}
+    <div className="space-y-6">
+      <MotionPageHeader
+        eyebrow="Organizer Operations"
+        title="Organizer Hub"
+        description={`Active context: ${overview.activeContext.type} / ${overview.activeContext.id}`}
+        actions={
+          <>
+            <Link
+              href="/organizer/events/new"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New Event
+            </Link>
+            <Link
+              href="/organizer/events"
+              className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
+            >
+              Manage All
+            </Link>
+          </>
+        }
       />
+
+      <MotionStatGrid className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MotionStatCard
+          label="Total Events"
+          value={totalEvents}
+          hint="Across your active organization"
+          accent="terracotta"
+          icon={<Calendar className="h-4 w-4" aria-hidden="true" />}
+        />
+        <MotionStatCard
+          label="Upcoming"
+          value={upcomingEvents.length}
+          hint="Scheduled future start dates"
+          accent="emerald"
+          icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
+        />
+        <MotionStatCard
+          label="Live Events"
+          value={liveEvents.length}
+          hint={`${publishedEvents.length} published in catalog`}
+          accent="default"
+          icon={<Radio className="h-4 w-4" aria-hidden="true" />}
+        />
+        <MotionStatCard
+          label="Sales Paused"
+          value={pausedSalesEvents.length}
+          hint="Events with ticket holds paused"
+          accent="amber"
+          icon={<PauseCircle className="h-4 w-4" aria-hidden="true" />}
+        />
+      </MotionStatGrid>
+
+      <MotionSection>
+        <OrganizerDashboardCharts
+          currency={currency}
+          dailyTrend={Array.from(trendSeed.values())}
+          eventStatusBreakdown={eventStatusBreakdown}
+          topEvents={topEvents}
+          conversion={{
+            tickets: totals.tickets,
+            checkins: totals.checkins,
+          }}
+        />
+      </MotionSection>
 
       <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
         <Card>

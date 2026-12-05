@@ -1,5 +1,12 @@
 import Link from "next/link";
+import { Activity, Building2, CalendarDays, Users } from "lucide-react";
 import { AdminDashboardCharts } from "@/components/admin/charts/admin-dashboard-charts";
+import {
+  MotionPageHeader,
+  MotionSection,
+  MotionStatCard,
+  MotionStatGrid,
+} from "@/components/motion/workspace-motion";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPlatformAdminDashboardAnalytics } from "@/domains/analytics/organizer";
 
@@ -10,76 +17,68 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
-        <div>
-          <p className="text-xs font-medium text-[#575B66]">Platform Administration</p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
-            Platform Overview
-          </h1>
-          <p className="mt-1 text-sm text-[#575B66]">
-            SQL-aggregated platform growth, active session posture, and governance audit activity.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Link
-            href="/admin/finance"
-            className="inline-flex h-10 items-center rounded-xl bg-[#0B0D11] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1E232B] whitespace-nowrap shrink-0"
-          >
-            Platform Finance
-          </Link>
-          <Link
-            href="/admin/moderation"
-            className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
-          >
-            Moderation Queue
-          </Link>
-        </div>
-      </header>
+      <MotionPageHeader
+        eyebrow="Platform Administration"
+        title="Platform Overview"
+        description="SQL-aggregated platform growth, active session posture, and governance audit activity."
+        actions={
+          <>
+            <Link
+              href="/admin/finance"
+              className="inline-flex h-10 items-center rounded-xl bg-[#0B0D11] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1E232B] whitespace-nowrap shrink-0"
+            >
+              Platform Finance
+            </Link>
+            <Link
+              href="/admin/moderation"
+              className="inline-flex h-10 items-center rounded-xl border border-[#E4E4DE] bg-white px-4 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11] whitespace-nowrap shrink-0"
+            >
+              Moderation Queue
+            </Link>
+          </>
+        }
+      />
 
       <main className="space-y-6">
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Registered Users</p>
-            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
-              {analytics.usersCount}
-            </p>
-            <p className="mt-1 text-xs text-[#575B66] tabular-nums">
-              {analytics.emailVerification.verified} verified emails
-            </p>
-          </article>
+        <MotionStatGrid className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MotionStatCard
+            label="Registered Users"
+            value={analytics.usersCount}
+            hint={`${analytics.emailVerification.verified} verified emails`}
+            accent="terracotta"
+            icon={<Users className="h-4 w-4" aria-hidden="true" />}
+          />
+          <MotionStatCard
+            label="Organizations"
+            value={analytics.organizationsCount}
+            hint="Active organizer workspaces"
+            accent="emerald"
+            icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
+          />
+          <MotionStatCard
+            label="Total Events"
+            value={analytics.eventsCount}
+            hint="Across all statuses"
+            accent="default"
+            icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
+          />
+          <MotionStatCard
+            label="Active Sessions"
+            value={analytics.activeSessionsCount}
+            hint="Unexpired authenticated sessions"
+            accent="amber"
+            icon={<Activity className="h-4 w-4" aria-hidden="true" />}
+          />
+        </MotionStatGrid>
 
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Organizations</p>
-            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
-              {analytics.organizationsCount}
-            </p>
-            <p className="mt-1 text-xs text-[#575B66]">Active organizer workspaces</p>
-          </article>
-
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Total Events</p>
-            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
-              {analytics.eventsCount}
-            </p>
-            <p className="mt-1 text-xs text-[#575B66]">Across all statuses</p>
-          </article>
-
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Active Sessions</p>
-            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
-              {analytics.activeSessionsCount}
-            </p>
-            <p className="mt-1 text-xs text-[#575B66]">Unexpired authenticated sessions</p>
-          </article>
-        </section>
-
-        <AdminDashboardCharts
-          growthTrend={analytics.growthTrend}
-          eventStatusBreakdown={analytics.eventStatusBreakdown}
-          auditActionBreakdown={analytics.auditActionBreakdown}
-          emailVerification={analytics.emailVerification}
-        />
+        <MotionSection>
+          <AdminDashboardCharts
+            growthTrend={analytics.growthTrend}
+            eventStatusBreakdown={analytics.eventStatusBreakdown}
+            auditActionBreakdown={analytics.auditActionBreakdown}
+            emailVerification={analytics.emailVerification}
+          />
+        </MotionSection>
 
         <section className="grid gap-6 xl:grid-cols-2">
           <Card>

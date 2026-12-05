@@ -204,6 +204,11 @@ export type BookingTierItem = {
   type: string;
   priceLabel: string;
   capacity: number;
+  remaining?: number;
+  maxOrderQuantity?: number;
+  salesStatus?: string;
+  isAvailable?: boolean;
+  unavailableReason?: string | null;
   salesWindowLabel: string;
 };
 
@@ -225,7 +230,8 @@ export function EventBookingSidebar({
   tiers: BookingTierItem[];
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const [selectedTierId, setSelectedTierId] = useState<string>(tiers[0]?.id ?? "");
+  const defaultTier = tiers.find((tier) => tier.isAvailable !== false) ?? tiers[0];
+  const [selectedTierId, setSelectedTierId] = useState<string>(defaultTier?.id ?? "");
   const [quantity, setQuantity] = useState<number>(1);
 
   const claimedCount = soldTickets + activeHolds;
@@ -234,11 +240,14 @@ export function EventBookingSidebar({
       ? Math.min(1, Math.max(0, claimedCount / totalCapacity))
       : null;
 
-  const selectedTier = tiers.find((tier) => tier.id === selectedTierId) ?? tiers[0];
+  const selectedTier = tiers.find((tier) => tier.id === selectedTierId) ?? defaultTier;
+  const maxQty = Math.max(1, Math.min(10, selectedTier?.maxOrderQuantity ?? 10));
+  const clampedQuantity = Math.min(quantity, maxQty);
+  const canReserveSelectedTier = selectedTier ? selectedTier.isAvailable !== false : false;
   const checkoutQuery = new URLSearchParams();
   if (selectedTier?.id) {
     checkoutQuery.set("ticketClassId", selectedTier.id);
-    checkoutQuery.set("qty", String(quantity));
+    checkoutQuery.set("qty", String(clampedQuantity));
   }
   const checkoutHref = checkoutQuery.toString()
     ? `/attendee/checkout/${eventId}?${checkoutQuery.toString()}`
@@ -331,9 +340,26 @@ export function EventBookingSidebar({
 
                   <div className="relative z-10 flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate font-display text-sm font-bold text-[#0B0D11]">
-                        {tier.name}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-display text-sm font-bold text-[#0B0D11]">
+                          {tier.name}
+                        </p>
+                        {tier.salesStatus && tier.salesStatus !== "AVAILABLE" ? (
+                          <span className="rounded-full bg-[#0B0D11]/8 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#575B66]">
+                            {tier.salesStatus === "SOLD_OUT"
+                              ? "Sold out"
+                              : tier.salesStatus === "NOT_STARTED"
+                                ? "Upcoming"
+                                : tier.salesStatus === "PAUSED"
+                                  ? "Paused"
+                                  : "Ended"}
+                          </span>
+                        ) : tier.remaining !== undefined ? (
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 tabular-nums">
+                            {tier.remaining} left
+                          </span>
+                        ) : null}
+                      </div>
                       <p className="mt-0.5 text-xs text-[#575B66] tabular-nums">
                         {tier.type} · Capacity {tier.capacity}
                       </p>
@@ -370,8 +396,9 @@ export function EventBookingSidebar({
             <button
               type="button"
               onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+              disabled={!canReserveSelectedTier || clampedQuantity <= 1}
               aria-label="Decrease ticket quantity"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E4DE] bg-white font-mono text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]/30"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E4DE] bg-white font-mono text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]/30 disabled:cursor-not-allowed disabled:opacity-45"
             >
               -
             </button>
@@ -379,13 +406,14 @@ export function EventBookingSidebar({
               data-testid="booking-quantity-value"
               className="w-7 text-center font-mono text-sm font-bold text-[#0B0D11] tabular-nums"
             >
-              {quantity}
+              {clampedQuantity}
             </span>
             <button
               type="button"
-              onClick={() => setQuantity((prev) => Math.min(10, prev + 1))}
+              onClick={() => setQuantity((prev) => Math.min(maxQty, prev + 1))}
+              disabled={!canReserveSelectedTier || clampedQuantity >= maxQty}
               aria-label="Increase ticket quantity"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E4DE] bg-white font-mono text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]/30"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E4DE] bg-white font-mono text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]/30 disabled:cursor-not-allowed disabled:opacity-45"
             >
               +
             </button>
@@ -394,20 +422,33 @@ export function EventBookingSidebar({
       ) : null}
 
       <div className="mt-5">
-        <Link
-          href={checkoutHref}
-          className="group inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#E24A22] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
-        >
-          <Ticket className="h-4 w-4" aria-hidden="true" />
-          Reserve {quantity} {quantity === 1 ? "ticket" : "tickets"}
-          <ArrowUpRight
-            className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-            aria-hidden="true"
-          />
-        </Link>
-        <p className="mt-2.5 text-center text-xs text-[#575B66]">
-          Instant inventory lock during checkout
-        </p>
+        {canReserveSelectedTier ? (
+          <>
+            <Link
+              href={checkoutHref}
+              className="group inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#E24A22] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+            >
+              <Ticket className="h-4 w-4" aria-hidden="true" />
+              Reserve {clampedQuantity} {clampedQuantity === 1 ? "ticket" : "tickets"}
+              <ArrowUpRight
+                className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
+            </Link>
+            <p className="mt-2.5 text-center text-xs text-[#575B66]">
+              Instant inventory lock during checkout
+            </p>
+          </>
+        ) : (
+          <div className="rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] px-4 py-3 text-center">
+            <p className="text-xs font-semibold text-[#0B0D11]">
+              {selectedTier?.unavailableReason ?? "Selected ticket tier is currently unavailable."}
+            </p>
+            <p className="mt-1 text-[11px] text-[#575B66]">
+              Choose another available tier above to continue.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

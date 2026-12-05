@@ -9,7 +9,17 @@ import { signInAction } from "@/domains/identity/actions";
 export default function LoginPage() {
   const [state, formAction, pending] = useActionState(signInAction, undefined);
   const [showPassword, setShowPassword] = useState(false);
+  const [emailValue, setEmailValue] = useState("");
+  const [passwordValue, setPasswordValue] = useState("");
   const prefersReducedMotion = useReducedMotion();
+  const showDemoQuickFill = process.env.NODE_ENV !== "production";
+
+  const demoAccounts = [
+    { label: "Attendee", email: "attendee.1@event-demo.local" },
+    { label: "Organizer", email: "organizer.1@event-demo.local" },
+    { label: "Staff", email: "staff.1@event-demo.local" },
+    { label: "Admin", email: "admin.1@event-demo.local" },
+  ];
 
   return (
     <section>
@@ -53,6 +63,8 @@ export default function LoginPage() {
               name="email"
               type="email"
               autoComplete="email"
+              value={emailValue}
+              onChange={(e) => setEmailValue(e.target.value)}
               placeholder="name@organization.com"
               className="h-11 w-full rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] pl-10 pr-3.5 text-sm text-[#0B0D11] placeholder:text-[#575B66]/65 transition-colors focus:border-[#0B0D11] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E24A22]/25"
             />
@@ -74,6 +86,8 @@ export default function LoginPage() {
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
+              value={passwordValue}
+              onChange={(e) => setPasswordValue(e.target.value)}
               placeholder="Enter your password"
               className="h-11 w-full rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] pl-10 pr-10 text-sm text-[#0B0D11] placeholder:text-[#575B66]/65 transition-colors focus:border-[#0B0D11] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E24A22]/25"
             />
@@ -104,9 +118,10 @@ export default function LoginPage() {
           ) : null}
         </AnimatePresence>
 
-        <button
+        <motion.button
           type="submit"
           disabled={pending}
+          whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
           className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0B0D11] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#E24A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span>{pending ? "Signing in..." : "Sign in to workspace"}</span>
@@ -114,8 +129,32 @@ export default function LoginPage() {
             className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
             aria-hidden="true"
           />
-        </button>
+        </motion.button>
       </form>
+
+      {showDemoQuickFill ? (
+        <div className="mt-5 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-3.5">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#575B66]">
+            Demo Workspace Quick-Fill (Dev/Test)
+          </p>
+          <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {demoAccounts.map((account) => (
+              <motion.button
+                key={account.label}
+                type="button"
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                onClick={() => {
+                  setEmailValue(account.email);
+                  setPasswordValue("DinkineshDemo2026!");
+                }}
+                className="rounded-lg border border-[#E4E4DE] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B0D11] transition-colors hover:border-[#E24A22] hover:text-[#E24A22]"
+              >
+                {account.label}
+              </motion.button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <p className="mt-6 text-center text-xs text-[#575B66]">
         New to Dinkinesh?{" "}

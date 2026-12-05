@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { subDays } from "../utils/dates";
 import { ids } from "../utils/ids";
@@ -83,13 +82,21 @@ const ATTENDEE_NAMES = [
   "Ibrahim Toure",
 ];
 
-function resolveSeedPassword(): string {
+const DEFAULT_DEMO_SEED_PASSWORD = "DinkineshDemo2026!";
+
+export function resolveSeedPassword(): string {
   const configured = process.env.SEED_USER_PASSWORD?.trim();
   if (configured) {
     return configured;
   }
 
-  return crypto.randomBytes(12).toString("base64url");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SEED_USER_PASSWORD must be explicitly configured when seeding in production.",
+    );
+  }
+
+  return DEFAULT_DEMO_SEED_PASSWORD;
 }
 
 function buildProfile(

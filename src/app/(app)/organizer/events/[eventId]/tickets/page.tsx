@@ -16,6 +16,11 @@ function toDateTimeLocal(date: Date, timezone: string) {
   return formatDateTimeLocalInTimezone(date, timezone);
 }
 
+function resolveDefaultSalesStart(eventStartAt: Date, eventEndAt: Date) {
+  const now = new Date();
+  return eventEndAt.getTime() > now.getTime() ? now : eventStartAt;
+}
+
 export default async function OrganizerEventTicketsPage({
   params,
 }: OrganizerEventTicketsPageProps) {
@@ -34,6 +39,7 @@ export default async function OrganizerEventTicketsPage({
 
   const { event } = snapshot;
   const formAction = createEventTicketClassFormAction;
+  const defaultSalesStart = resolveDefaultSalesStart(event.startAt, event.endAt);
   const defaultCurrency = event.ticketClasses[0]?.currency ?? "ETB";
 
   return (
@@ -153,7 +159,7 @@ export default async function OrganizerEventTicketsPage({
                   className="mt-1"
                   name="salesStartAt"
                   type="datetime-local"
-                  defaultValue={toDateTimeLocal(event.startAt, event.timezone)}
+                  defaultValue={toDateTimeLocal(defaultSalesStart, event.timezone)}
                   required
                 />
               </label>

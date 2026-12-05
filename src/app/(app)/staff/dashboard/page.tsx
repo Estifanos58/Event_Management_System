@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { ArrowUpRight, QrCode } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CalendarCheck, CheckCircle2, QrCode, XCircle } from "lucide-react";
+import {
+  MotionPageHeader,
+  MotionSection,
+  MotionStatCard,
+  MotionStatGrid,
+} from "@/components/motion/workspace-motion";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/core/db/prisma";
 import { formatEventScheduleRange } from "@/core/time/timezone";
@@ -93,52 +99,47 @@ export default async function StaffDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4DE] pb-5">
-        <div>
-          <p className="text-xs font-medium text-[#575B66]">Gate Operations</p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0B0D11]">
-            Staff Command Snapshot
-          </h1>
-          <p className="mt-1 text-sm text-[#575B66]">
-            Check-in throughput, offline sync readiness, and gate assignments.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 rounded-xl border border-[#E4E4DE] bg-white px-3.5 py-2 text-xs font-medium text-[#0B0D11] tabular-nums">
-          <QrCode className="h-4 w-4 text-[#E24A22]" aria-hidden="true" />
-          {liveEvents.length} live {liveEvents.length === 1 ? "event" : "events"}
-        </div>
-      </header>
+      <MotionPageHeader
+        eyebrow="Gate Operations"
+        title="Staff Command Snapshot"
+        description="Check-in throughput, offline sync readiness, and gate assignments."
+        actions={
+          <div className="flex items-center gap-2 shrink-0 rounded-xl border border-[#E4E4DE] bg-white px-3.5 py-2 text-xs font-medium text-[#0B0D11] tabular-nums">
+            <QrCode className="h-4 w-4 text-[#E24A22]" aria-hidden="true" />
+            {liveEvents.length} live {liveEvents.length === 1 ? "event" : "events"}
+          </div>
+        }
+      />
 
       <main className="space-y-6">
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Assigned Events</p>
-            <p className="mt-2 font-display text-3xl font-bold text-[#0B0D11] tabular-nums">
-              {events.length}
-            </p>
-          </article>
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Accepted Scans</p>
-            <p className="mt-2 font-display text-3xl font-bold text-emerald-700 tabular-nums">
-              {acceptedCheckIns}
-            </p>
-          </article>
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Rejected Scans</p>
-            <p className="mt-2 font-display text-3xl font-bold text-rose-700 tabular-nums">
-              {rejectedCheckIns}
-            </p>
-          </article>
-          <article className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
-            <p className="text-xs font-medium text-[#575B66]">Duplicate Attempts</p>
-            <p className="mt-2 font-display text-3xl font-bold text-amber-700 tabular-nums">
-              {duplicateCheckIns}
-            </p>
-          </article>
-        </section>
+        <MotionStatGrid className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MotionStatCard
+            label="Assigned Events"
+            value={events.length}
+            accent="terracotta"
+            icon={<CalendarCheck className="h-4 w-4" aria-hidden="true" />}
+          />
+          <MotionStatCard
+            label="Accepted Check-Ins"
+            value={acceptedCheckIns}
+            accent="emerald"
+            icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+          />
+          <MotionStatCard
+            label="Rejected Scans"
+            value={rejectedCheckIns}
+            accent="amber"
+            icon={<XCircle className="h-4 w-4" aria-hidden="true" />}
+          />
+          <MotionStatCard
+            label="Duplicate Scans"
+            value={duplicateCheckIns}
+            accent="default"
+            icon={<AlertTriangle className="h-4 w-4" aria-hidden="true" />}
+          />
+        </MotionStatGrid>
 
-        <section>
+        <MotionSection>
           <Card>
             <CardHeader className="border-b border-[#E4E4DE] pb-4">
               <CardTitle>Assigned Event Gate Consoles</CardTitle>
@@ -180,7 +181,7 @@ export default async function StaffDashboardPage() {
               </ul>
             </CardContent>
           </Card>
-        </section>
+        </MotionSection>
       </main>
     </div>
   );

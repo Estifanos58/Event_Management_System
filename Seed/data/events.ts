@@ -731,10 +731,17 @@ export function buildEvents(input: {
             ? -Math.max(4, (organizerIndex % 5) * 3 + slotIndex)
             : (organizerIndex % 6) * 2 + slotIndex;
 
-      const { startAt, endAt } = eventWindow(
-        blueprint.startOffsetDays + dayDrift,
-        blueprint.durationHours,
-      );
+      const { startAt, endAt } =
+        blueprint.status === EventStatus.LIVE
+          ? {
+              startAt: addHours(input.now, -2),
+              endAt: addHours(input.now, Math.max(8, blueprint.durationHours - 2)),
+            }
+          : eventWindow(
+              blueprint.startOffsetDays + dayDrift,
+              blueprint.durationHours,
+              input.now,
+            );
 
       const categoryPool = CATEGORY_COVER_POOL[blueprint.category] ?? eventImages;
       const coverImageUrl = pickCyclic(categoryPool, absoluteIndex);

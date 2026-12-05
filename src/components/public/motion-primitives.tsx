@@ -102,7 +102,7 @@ export function MotionReveal({
     <motion.div
       initial={prefersReducedMotion ? undefined : { opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{ duration: 0.6, delay, ease: EASE_OUT_EXPO }}
       className={className}
     >
@@ -114,7 +114,7 @@ export function MotionReveal({
 export function MotionStaggerGrid({
   children,
   className,
-  staggerDelay = 0.08,
+  staggerDelay = 0.06,
 }: {
   children: ReactNode;
   className?: string;
@@ -124,7 +124,7 @@ export function MotionStaggerGrid({
     <motion.div
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 0.12 }}
+      viewport={{ once: true, amount: "some" }}
       variants={{
         hidden: {},
         visible: {

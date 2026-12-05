@@ -1,5 +1,6 @@
 import "../src/core/env-load";
 import { Prisma, PrismaClient } from "@prisma/client";
+import { EVENT_CATEGORIES } from "../src/domains/events/categories";
 import {
   buildAuditEvents,
   buildAuthData,
@@ -110,9 +111,23 @@ async function clearDatabase(tx: PrismaClient | Prisma.TransactionClient) {
   }
 }
 
-async function upsertUsers(tx: PrismaClient | Prisma.TransactionClient, users: Prisma.UserCreateManyInput[]) {
-  for (const user of users) {
-    await tx.user.upsert({
+const UPSERT_CHUNK_SIZE = 20;
+
+async function runBatchedUpserts<T>(
+  label: string,
+  items: T[],
+  buildOp: (item: T) => Promise<unknown>,
+) {
+  console.log(`[seed] Upserting ${items.length} ${label}...`);
+  for (let i = 0; i < items.length; i += UPSERT_CHUNK_SIZE) {
+    const chunk = items.slice(i, i + UPSERT_CHUNK_SIZE);
+    await Promise.all(chunk.map((item) => buildOp(item)));
+  }
+}
+
+async function upsertUsers(client: PrismaClient, users: Prisma.UserCreateManyInput[]) {
+  await runBatchedUpserts("users", users, (user) =>
+    client.user.upsert({
       where: {
         id: user.id,
       },
@@ -124,16 +139,16 @@ async function upsertUsers(tx: PrismaClient | Prisma.TransactionClient, users: P
         updatedAt: user.updatedAt,
       },
       create: user,
-    });
-  }
+    }),
+  );
 }
 
 async function upsertOrganizations(
-  tx: PrismaClient | Prisma.TransactionClient,
+  client: PrismaClient,
   organizations: Prisma.OrganizationCreateManyInput[],
 ) {
-  for (const organization of organizations) {
-    await tx.organization.upsert({
+  await runBatchedUpserts("organizations", organizations, (organization) =>
+    client.organization.upsert({
       where: {
         id: organization.id,
       },
@@ -146,13 +161,83 @@ async function upsertOrganizations(
         updatedAt: organization.updatedAt,
       },
       create: organization,
-    });
-  }
+    }),
+  );
 }
 
-async function upsertEvents(tx: PrismaClient | Prisma.TransactionClient, events: Prisma.EventCreateManyInput[]) {
-  for (const event of events) {
-    await tx.event.upsert({
+async function upsertTicketClasses(
+  client: PrismaClient,
+  ticketClasses: Prisma.TicketClassCreateManyInput[],
+) {
+  await runBatchedUpserts("ticketClasses", ticketClasses, (ticketClass) =>
+    client.ticketClass.upsert({
+      where: {
+        id: ticketClass.id,
+      },
+      update: {
+        name: ticketClass.name,
+        type: ticketClass.type,
+        price: ticketClass.price,
+        currency: ticketClass.currency,
+        salesStartAt: ticketClass.salesStartAt,
+        salesEndAt: ticketClass.salesEndAt,
+        capacity: ticketClass.capacity,
+        perOrderLimit: ticketClass.perOrderLimit,
+        hidden: ticketClass.hidden,
+        releaseStrategy: ticketClass.releaseStrategy,
+        unlockCode: ticketClass.unlockCode,
+        dynamicPricingConfig: ticketClass.dynamicPricingConfig,
+        bulkPricingConfig: ticketClass.bulkPricingConfig,
+        updatedAt: ticketClass.updatedAt,
+      },
+      create: ticketClass,
+    }),
+  );
+}
+
+async function upsertEventSessions(
+  client: PrismaClient,
+  sessions: Prisma.EventSessionCreateManyInput[],
+) {
+  await runBatchedUpserts("eventSessions", sessions, (session) =>
+    client.eventSession.upsert({
+      where: {
+        id: session.id,
+      },
+      update: {
+        title: session.title,
+        startAt: session.startAt,
+        endAt: session.endAt,
+        room: session.room,
+        capacity: session.capacity,
+        waitlistEnabled: session.waitlistEnabled,
+      },
+      create: session,
+    }),
+  );
+}
+
+async function upsertAccounts(
+  client: PrismaClient,
+  accounts: Prisma.AccountCreateManyInput[],
+) {
+  await runBatchedUpserts("accounts", accounts, (account) =>
+    client.account.upsert({
+      where: {
+        id: account.id,
+      },
+      update: {
+        password: account.password,
+        updatedAt: account.updatedAt,
+      },
+      create: account,
+    }),
+  );
+}
+
+async function upsertEvents(client: PrismaClient, events: Prisma.EventCreateManyInput[]) {
+  await runBatchedUpserts("events", events, (event) =>
+    client.event.upsert({
       where: {
         id: event.id,
       },
@@ -193,8 +278,8 @@ async function upsertEvents(tx: PrismaClient | Prisma.TransactionClient, events:
         updatedAt: event.updatedAt,
       },
       create: event,
-    });
-  }
+    }),
+  );
 }
 
 async function validateSeedRequirements() {
@@ -309,6 +394,31 @@ async function validateSeedRequirements() {
   if (settlementCount < 10) {
     throw new Error("Settlement scenario data is insufficient.");
   }
+
+  for (const category of EVENT_CATEGORIES) {
+    const publishedCount = await prisma.event.count({
+      where: {
+        category,
+        status: "PUBLISHED",
+        endAt: {
+          gt: seedNow,
+        },
+        ticketClasses: {
+          some: {
+            salesEndAt: {
+              gt: seedNow,
+            },
+          },
+        },
+      },
+    });
+
+    if (publishedCount < 10) {
+      throw new Error(
+        `Category "${category}" has only ${publishedCount} future PUBLISHED events with active ticket sales (minimum 10 required).`,
+      );
+    }
+  }
 }
 
 async function main() {
@@ -328,7 +438,7 @@ async function main() {
     organizations: organizations.profiles,
     events: events.profiles,
   });
-  const ticketClasses = buildTicketClasses(events.profiles);
+  const ticketClasses = buildTicketClasses(events.profiles, seedNow);
   const eventSessions = buildEventSessions(events.profiles);
   const gates = buildGates({
     events: events.profiles,
@@ -430,21 +540,21 @@ async function main() {
     await clearDatabase(prisma);
   }
 
+  console.log("[seed] Upserting core users, organizations, events, accounts, sessions, and ticket classes...");
   await upsertUsers(prisma, users.users);
   await upsertOrganizations(prisma, organizations.organizations);
   await upsertEvents(prisma, events.events);
+  await upsertAccounts(prisma, auth.accounts);
+  await upsertEventSessions(prisma, eventSessions);
+  await upsertTicketClasses(prisma, ticketClasses.ticketClasses);
+  console.log("[seed] Core upserts complete. Syncing relational records...");
 
   await prisma.$transaction([
     prisma.session.createMany({ data: auth.sessions, skipDuplicates: true }),
-    prisma.account.createMany({ data: auth.accounts, skipDuplicates: true }),
     prisma.verification.createMany({ data: auth.verifications, skipDuplicates: true }),
   ]);
 
-  await prisma.$transaction([
-    prisma.eventSession.createMany({ data: eventSessions, skipDuplicates: true }),
-    prisma.ticketClass.createMany({ data: ticketClasses.ticketClasses, skipDuplicates: true }),
-    prisma.gate.createMany({ data: gates.gates, skipDuplicates: true }),
-  ]);
+  await prisma.gate.createMany({ data: gates.gates, skipDuplicates: true });
 
   await prisma.$transaction([
     prisma.gateTicketClassAccess.createMany({
@@ -622,6 +732,15 @@ async function main() {
   console.log(`- Private event: ${events.scenarioEventIds.privateEvent}`);
   console.log(`- Virtual event: ${events.scenarioEventIds.virtualEvent}`);
   console.log(`- Reset mode: ${allowReset ? "enabled (--reset)" : "disabled (idempotent upsert)"}`);
+
+  if (process.env.NODE_ENV !== "production") {
+    const demoPassword = users.profiles[0]?.password ?? "DinkineshDemo2026!";
+    console.log("Demo accounts (development/test only):");
+    console.log(`- Super Admin: admin.1@event-demo.local / ${demoPassword}`);
+    console.log(`- Organizer:   organizer.1@event-demo.local / ${demoPassword}`);
+    console.log(`- Staff:       staff.1@event-demo.local / ${demoPassword}`);
+    console.log(`- Attendee:    attendee.1@event-demo.local / ${demoPassword}`);
+  }
   console.log("- Coverage exceptions documented for low-volume admin models (none skipped).\n");
 }
 

@@ -11,6 +11,7 @@ import { prisma } from "@/core/db/prisma";
 import { env } from "@/core/env";
 import { findBlockingUserBanForOrganization } from "@/domains/moderation/service";
 import { enqueueSystemNotification } from "@/domains/notifications/service";
+import { evaluateTicketClassAvailability } from "@/domains/ticketing/availability";
 import { TicketingDomainError } from "@/domains/ticketing/errors";
 import {
   aggregateReservationItems,
@@ -125,19 +126,33 @@ export async function createReservation(eventId: string, input: CreateReservatio
         const ticketClass = ticketClassMap.get(item.ticketClassId)!;
         const currentTime = now();
 
-        if (currentTime.getTime() < ticketClass.salesStartAt.getTime()) {
-          throw new TicketingDomainError(
-            409,
-            "INVALID_STATE",
-            `Sales have not started for ticket class ${ticketClass.name}.`,
-          );
-        }
+        const inventoryState = await getTicketClassInventoryState(tx, item.ticketClassId);
+        assertInventoryInvariant(inventoryState);
 
-        if (currentTime.getTime() > ticketClass.salesEndAt.getTime()) {
+        const availability = evaluateTicketClassAvailability(
+          {
+            status: event.status,
+            ticketSalesPaused: event.ticketSalesPaused,
+            endAt: event.endAt,
+          },
+          {
+            id: ticketClass.id,
+            name: ticketClass.name,
+            capacity: ticketClass.capacity,
+            perOrderLimit: ticketClass.perOrderLimit,
+            salesStartAt: ticketClass.salesStartAt,
+            salesEndAt: ticketClass.salesEndAt,
+            soldCount: inventoryState.sold,
+            activeHoldCount: inventoryState.activeHolds,
+          },
+          currentTime,
+        );
+
+        if (!availability.isAvailable) {
           throw new TicketingDomainError(
             409,
-            "INVALID_STATE",
-            `Sales have ended for ticket class ${ticketClass.name}.`,
+            availability.status === "SOLD_OUT" ? "INVENTORY_UNAVAILABLE" : "INVALID_STATE",
+            availability.reason ?? `Ticket class ${ticketClass.name} is unavailable.`,
           );
         }
 
@@ -161,9 +176,6 @@ export async function createReservation(eventId: string, input: CreateReservatio
             );
           }
         }
-
-        const inventoryState = await getTicketClassInventoryState(tx, item.ticketClassId);
-        assertInventoryInvariant(inventoryState);
 
         if (inventoryState.available < item.quantity) {
           throw new TicketingDomainError(
@@ -211,6 +223,9 @@ export async function createReservation(eventId: string, input: CreateReservatio
           items: true,
         },
       });
+    }, {
+      maxWait: 10000,
+      timeout: 15000,
     });
 
     await writeAuditEvent({

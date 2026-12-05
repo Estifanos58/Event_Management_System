@@ -250,10 +250,14 @@ export async function loadEventForTicketing(eventId: string) {
   return event;
 }
 
-export function ensureEventOpenForReservations(event: {
-  status: EventStatus;
-  ticketSalesPaused: boolean;
-}) {
+export function ensureEventOpenForReservations(
+  event: {
+    status: EventStatus;
+    ticketSalesPaused: boolean;
+    endAt?: Date;
+  },
+  currentTime: Date = now(),
+) {
   const allowedStatuses = new Set<EventStatus>([EventStatus.PUBLISHED, EventStatus.LIVE]);
 
   if (!allowedStatuses.has(event.status)) {
@@ -269,6 +273,14 @@ export function ensureEventOpenForReservations(event: {
       409,
       "INVALID_STATE",
       "Ticket sales are currently paused for this event.",
+    );
+  }
+
+  if (event.endAt && currentTime.getTime() > event.endAt.getTime()) {
+    throw new TicketingDomainError(
+      409,
+      "INVALID_STATE",
+      "Sales have ended because this event has already concluded.",
     );
   }
 }

@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Compass, ReceiptText } from "lucide-react";
+import { MotionPageHeader, MotionSection } from "@/components/motion/workspace-motion";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { prisma } from "@/core/db/prisma";
@@ -157,92 +160,118 @@ export default async function AttendeeOrdersPage({ searchParams }: AttendeeOrder
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Orders</CardTitle>
-          <CardDescription>
-            Track payment lifecycle, event mapping, and issued ticket status per order.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {orders.length === 0 ? (
-            <p className="text-sm text-gray-500">No orders found for this account.</p>
-          ) : (
-            <div className="space-y-4">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-[0.12em] text-gray-500">
-                      <th className="py-2 pr-4">Order</th>
-                      <th className="py-2 pr-4">Event</th>
-                      <th className="py-2 pr-4">Total</th>
-                      <th className="py-2 pr-4">Payment</th>
-                      <th className="py-2">Tickets</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orders.map((order) => {
-                      const latestPaymentAttempt = order.paymentAttempts[0];
+      <MotionPageHeader
+        eyebrow="Billing & Receipts"
+        title="Your Orders"
+        description="Track payment lifecycle, event mapping, and issued ticket status per order."
+        actions={
+          <Link
+            href="/discover"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E24A22] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#C43A16] whitespace-nowrap shrink-0"
+          >
+            <Compass className="h-4 w-4" aria-hidden="true" />
+            Discover Events
+          </Link>
+        }
+      />
 
-                      return (
-                        <tr key={order.id} className="border-b border-gray-200/60 align-top">
-                          <td className="py-3 pr-4 text-gray-500">
-                            <p className="font-medium text-gray-900">{order.id}</p>
-                            <p className="mt-1 text-xs">{order.status}</p>
-                            <p className="mt-1 text-xs">Created {order.createdAt.toLocaleString()}</p>
-                          </td>
-                          <td className="py-3 pr-4 text-gray-500">
-                            <p className="font-medium text-gray-900">{order.event.title}</p>
-                            <p className="mt-1 text-xs">
-                              {formatDateTimeInTimezone(order.event.startAt, order.event.timezone)} - {order.event.timezone}
-                            </p>
-                          </td>
-                          <td className="py-3 pr-4 text-gray-500">
-                            {formatMoney(Number(order.totalAmount.toString()), order.currency)}
-                          </td>
-                          <td className="py-3 pr-4 text-gray-500">
-                            {latestPaymentAttempt ? (
-                              <>
-                                <p>
-                                  {latestPaymentAttempt.provider} - {latestPaymentAttempt.status}
-                                </p>
-                                <p className="mt-1 text-xs">
-                                  Updated {latestPaymentAttempt.updatedAt.toLocaleString()}
-                                </p>
-                              </>
-                            ) : (
-                              <p>No payment attempt</p>
-                            )}
-                          </td>
-                          <td className="py-3 text-gray-500">
-                            {order.tickets.length === 0 ? (
-                              <p>No tickets issued</p>
-                            ) : (
-                              <ul className="space-y-1 text-xs">
-                                {order.tickets.map((ticket) => (
-                                  <li key={ticket.id}>
-                                    {ticket.id} - {ticket.status}
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+      <MotionSection>
+        <Card>
+          <CardHeader className="border-b border-[#E4E4DE] pb-4">
+            <CardTitle>Order History ({totalOrders})</CardTitle>
+            <CardDescription>
+              Automatic status synchronization for pending payment gateway sessions.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5">
+            {orders.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E4E4DE] bg-[#F8F8F6] py-12 text-center">
+                <ReceiptText className="h-7 w-7 text-[#575B66]" aria-hidden="true" />
+                <p className="mt-2.5 text-sm font-medium text-[#0B0D11]">No orders found for this account.</p>
+                <p className="mt-1 text-xs text-[#575B66]">Reserve a ticket to create your first order.</p>
               </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-[#E4E4DE] text-left font-mono text-[11px] uppercase tracking-wider text-[#575B66]">
+                        <th className="py-2.5 pr-4">Order</th>
+                        <th className="py-2.5 pr-4">Event</th>
+                        <th className="py-2.5 pr-4">Total</th>
+                        <th className="py-2.5 pr-4">Payment</th>
+                        <th className="py-2.5">Tickets</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E4E4DE]">
+                      {orders.map((order) => {
+                        const latestPaymentAttempt = order.paymentAttempts[0];
 
-              <PaginationControls
-                summary={`Page ${page} of ${totalPages} - ${totalOrders} orders`}
-                previousHref={createPageHref(Math.max(1, page - 1))}
-                nextHref={createPageHref(Math.min(totalPages, page + 1))}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                        return (
+                          <tr key={order.id} className="align-top transition-colors hover:bg-[#F8F8F6]/70">
+                            <td className="py-3.5 pr-4 text-[#575B66]">
+                              <p className="font-mono text-xs font-semibold text-[#0B0D11]">{order.id}</p>
+                              <span className="mt-1 inline-flex items-center rounded-md border border-[#E4E4DE] bg-[#F8F8F6] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0B0D11]">
+                                {order.status}
+                              </span>
+                              <p className="mt-1 text-[11px]">Created {order.createdAt.toLocaleString()}</p>
+                            </td>
+                            <td className="py-3.5 pr-4 text-[#575B66]">
+                              <p className="font-display font-semibold text-[#0B0D11]">{order.event.title}</p>
+                              <p className="mt-1 text-xs tabular-nums">
+                                {formatDateTimeInTimezone(order.event.startAt, order.event.timezone)} · {order.event.timezone}
+                              </p>
+                            </td>
+                            <td className="py-3.5 pr-4 font-mono font-semibold text-[#0B0D11] tabular-nums">
+                              {formatMoney(Number(order.totalAmount.toString()), order.currency)}
+                            </td>
+                            <td className="py-3.5 pr-4 text-xs text-[#575B66]">
+                              {latestPaymentAttempt ? (
+                                <>
+                                  <p className="font-mono font-medium text-[#0B0D11]">
+                                    {latestPaymentAttempt.provider} · {latestPaymentAttempt.status}
+                                  </p>
+                                  <p className="mt-1 text-[11px]">
+                                    Updated {latestPaymentAttempt.updatedAt.toLocaleString()}
+                                  </p>
+                                </>
+                              ) : (
+                                <p>No payment attempt</p>
+                              )}
+                            </td>
+                            <td className="py-3.5 text-xs text-[#575B66]">
+                              {order.tickets.length === 0 ? (
+                                <p>No tickets issued</p>
+                              ) : (
+                                <ul className="space-y-1 font-mono text-[11px]">
+                                  {order.tickets.map((ticket) => (
+                                    <li key={ticket.id}>
+                                      <Link href={`/attendee/tickets/${ticket.id}`} className="text-[#E24A22] hover:underline">
+                                        {ticket.id.slice(0, 12)}…
+                                      </Link>{" "}
+                                      · {ticket.status}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <PaginationControls
+                  summary={`Page ${page} of ${totalPages} · ${totalOrders} orders`}
+                  previousHref={createPageHref(Math.max(1, page - 1))}
+                  nextHref={createPageHref(Math.min(totalPages, page + 1))}
+                />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </MotionSection>
     </div>
   );
 }

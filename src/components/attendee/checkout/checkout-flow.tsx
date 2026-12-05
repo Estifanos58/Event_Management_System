@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import {
+  AlertCircle,
   CheckCircle2,
   Clock3,
   CreditCard,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   Ticket,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -29,6 +32,13 @@ type TicketClassOption = {
   price: number;
   currency: string;
   capacity: number;
+  perOrderLimit?: number;
+  hidden?: boolean;
+  remaining?: number;
+  maxOrderQuantity?: number;
+  salesStatus?: string;
+  isAvailable?: boolean;
+  unavailableReason?: string | null;
 };
 
 type ReservationSummary = {
@@ -261,6 +271,10 @@ export function CheckoutFlow({
   const estFee = estSubtotal > 0 ? Math.round(estSubtotal * 0.03 * 100) / 100 : 0;
   const estTotal = Math.max(0, estSubtotal + estFee);
   const activeCurrency = activeTier?.currency ?? order?.currency ?? "ETB";
+  const isTierAvailable = activeTier ? activeTier.isAvailable !== false : false;
+  const maxTierQty = Math.max(1, Math.min(10, activeTier?.maxOrderQuantity ?? 10));
+  const isFreeOrder = order ? order.totalAmount === 0 : estTotal === 0;
+  const [accessCode, setAccessCode] = useState("");
 
   const reserveMutation = useMutation({
     mutationFn: async (values: ReserveFormValues) => {
@@ -279,6 +293,7 @@ export function CheckoutFlow({
           {
             ticketClassId: values.ticketClassId,
             quantity: values.quantity,
+            accessCode: activeTier?.hidden && accessCode.trim() ? accessCode.trim() : undefined,
           },
         ],
       });
@@ -336,14 +351,19 @@ export function CheckoutFlow({
       return response.order;
     },
     onSuccess: (nextOrder) => {
+      const resolvedTotal = toAmount(nextOrder.totalAmount);
       setOrder({
         id: nextOrder.id,
         status: nextOrder.status,
-        totalAmount: toAmount(nextOrder.totalAmount),
+        totalAmount: resolvedTotal,
         currency: nextOrder.currency,
       });
       setPayment(null);
-      toast.success("Order locked. Select payment provider to finish.");
+      toast.success(
+        resolvedTotal === 0
+          ? "Free order ready. Confirm below to issue your tickets."
+          : "Order locked. Select payment provider to finish.",
+      );
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Failed to create order.");
@@ -576,12 +596,23 @@ export function CheckoutFlow({
             <label className="text-sm font-medium text-[#0B0D11] sm:col-span-2">
               Ticket tier
               <Select className="mt-1.5" {...reserveForm.register("ticketClassId")}>
-                {ticketClasses.map((ticketClass) => (
-                  <option key={ticketClass.id} value={ticketClass.id}>
-                    {ticketClass.name} ({ticketClass.type}) —{" "}
-                    {formatMoney(ticketClass.price, ticketClass.currency)}
-                  </option>
-                ))}
+                {ticketClasses.map((ticketClass) => {
+                  const statusSuffix =
+                    ticketClass.salesStatus && ticketClass.salesStatus !== "AVAILABLE"
+                      ? ` · ${ticketClass.salesStatus === "SOLD_OUT" ? "Sold out" : ticketClass.salesStatus === "NOT_STARTED" ? "Not started" : "Sales ended"}`
+                      : ticketClass.remaining !== undefined
+                        ? ` · ${ticketClass.remaining} left`
+                        : "";
+                  return (
+                    <option key={ticketClass.id} value={ticketClass.id}>
+                      {ticketClass.name} ({ticketClass.type}) —{" "}
+                      {ticketClass.price === 0
+                        ? "Free"
+                        : formatMoney(ticketClass.price, ticketClass.currency)}
+                      {statusSuffix}
+                    </option>
+                  );
+                })}
               </Select>
               {reserveForm.formState.errors.ticketClassId ? (
                 <p className="mt-1 text-xs text-red-600">
@@ -596,7 +627,8 @@ export function CheckoutFlow({
                 className="mt-1.5 font-mono tabular-nums"
                 type="number"
                 min={1}
-                max={10}
+                max={maxTierQty}
+                disabled={!isTierAvailable}
                 {...reserveForm.register("quantity", { valueAsNumber: true })}
               />
               {reserveForm.formState.errors.quantity ? (
@@ -606,11 +638,30 @@ export function CheckoutFlow({
               ) : null}
             </label>
 
+            {activeTier?.hidden ? (
+              <label className="text-sm font-medium text-[#0B0D11] sm:col-span-3">
+                Access code (required for private tier)
+                <Input
+                  className="mt-1.5 font-mono"
+                  placeholder="Enter tier unlock code"
+                  value={accessCode}
+                  onChange={(e) => setAccessCode(e.target.value)}
+                />
+              </label>
+            ) : null}
+
+            {!isTierAvailable && activeTier?.unavailableReason ? (
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 sm:col-span-3">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <span>{activeTier.unavailableReason}</span>
+              </div>
+            ) : null}
+
             <div className="sm:col-span-3">
               <Button
                 type="submit"
-                disabled={reserveMutation.isPending}
-                className="bg-[#0B0D11] text-white hover:bg-[#1E222D]"
+                disabled={!isTierAvailable || reserveMutation.isPending}
+                className="bg-[#0B0D11] text-white hover:bg-[#1E222D] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {reserveMutation.isPending ? "Locking inventory..." : "Lock reservation"}
               </Button>
@@ -674,13 +725,27 @@ export function CheckoutFlow({
 
         <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6">
           <div className="border-b border-[#E4E4DE] pb-4">
-            <h2 className="font-display text-lg font-bold text-[#0B0D11]">3. Payment Gateway</h2>
+            <h2 className="font-display text-lg font-bold text-[#0B0D11]">
+              {isFreeOrder ? "3. Confirm Free Tickets" : "3. Payment Gateway"}
+            </h2>
             <p className="mt-1 text-xs text-[#575B66]">
-              Choose an Ethiopian or international payment provider configured for this environment.
+              {isFreeOrder
+                ? "No payment is required for free passes. Confirm below to issue your digital QR tickets."
+                : "Choose an Ethiopian or international payment provider configured for this environment."}
             </p>
           </div>
 
-          {availableProviders.length > 0 ? (
+          {isFreeOrder ? (
+            <div className="mt-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <div>
+                <p className="font-semibold">Zero-balance reservation</p>
+                <p className="mt-0.5 text-emerald-800">
+                  Once you confirm your attendee details in Step 2, click below to issue your passes immediately.
+                </p>
+              </div>
+            </div>
+          ) : availableProviders.length > 0 ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {availableProviders.map((provider) => {
                 const isSelected = selectedProvider === provider.id;
@@ -760,7 +825,22 @@ export function CheckoutFlow({
                   {payment.status}
                 </span>
               </div>
-              {payment.checkoutUrl ? (
+              {payment.status === "CAPTURED" ? (
+                <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#E4E4DE] pt-3">
+                  <Link
+                    href="/attendee/tickets"
+                    className="inline-flex h-8 items-center rounded-lg bg-[#0B0D11] px-3 text-xs font-semibold text-white hover:bg-[#1E222D]"
+                  >
+                    View My Tickets →
+                  </Link>
+                  <Link
+                    href="/attendee/orders"
+                    className="inline-flex h-8 items-center rounded-lg border border-[#E4E4DE] bg-white px-3 text-xs font-semibold text-[#0B0D11] hover:border-[#0B0D11]/30"
+                  >
+                    View Order History
+                  </Link>
+                </div>
+              ) : payment.checkoutUrl ? (
                 <a
                   href={payment.checkoutUrl}
                   target="_blank"
