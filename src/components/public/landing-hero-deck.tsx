@@ -78,6 +78,24 @@ const PLATFORM_FALLBACK_DECK: HeroDeckItem[] = [
   },
 ];
 
+const SLIDE_VARIANTS = {
+  enter: (direction: number) => ({
+    opacity: 0,
+    x: direction >= 0 ? 34 : -34,
+    scale: 0.98,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    scale: 1,
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    x: direction >= 0 ? -34 : 34,
+    scale: 0.98,
+  }),
+};
+
 export function HeroParallaxBackdrop({
   imageUrl,
   alt,
@@ -91,9 +109,10 @@ export function HeroParallaxBackdrop({
     target: containerRef,
     offset: ["start start", "end start"],
   });
-  const y = useTransform(scrollYProgress, [0, 1], [0, 56]);
-  const scale = useTransform(scrollYProgress, [0, 1], [1.02, 1.11]);
-  const glowY = useTransform(scrollYProgress, [0, 1], [0, -28]);
+  const y = useTransform(scrollYProgress, [0, 1], [0, 68]);
+  const scale = useTransform(scrollYProgress, [0, 1], [1.02, 1.12]);
+  const glowY = useTransform(scrollYProgress, [0, 1], [0, -34]);
+  const secondaryGlowY = useTransform(scrollYProgress, [0, 1], [0, 38]);
 
   const resolvedSrc = imageUrl || heroEventBannerImg.src;
 
@@ -108,19 +127,20 @@ export function HeroParallaxBackdrop({
           src={resolvedSrc}
           alt={alt}
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover opacity-35"
+          className="h-full w-full object-cover opacity-38"
         />
       </motion.div>
 
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-linear-to-r from-[#0B0D11] via-[#0B0D11]/90 to-[#0B0D11]/72"
+        className="absolute inset-0 bg-linear-to-r from-[#0B0D11] via-[#0B0D11]/88 to-[#0B0D11]/68"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-linear-to-t from-[#0B0D11] via-transparent to-[#0B0D11]/60"
+        className="absolute inset-0 bg-linear-to-t from-[#0B0D11] via-transparent to-[#0B0D11]/62"
       />
 
+      {/* Ambient warm architectural glow fields (compositor-only) */}
       <motion.div
         aria-hidden="true"
         style={prefersReducedMotion ? undefined : { y: glowY }}
@@ -128,34 +148,60 @@ export function HeroParallaxBackdrop({
           prefersReducedMotion
             ? undefined
             : {
-                opacity: [0.32, 0.48, 0.32],
-                scale: [1, 1.06, 1],
+                opacity: [0.3, 0.5, 0.3],
+                scale: [1, 1.08, 1],
               }
         }
         transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -right-24 -top-24 h-[440px] w-[440px] rounded-full bg-[radial-gradient(circle,rgba(226,74,34,0.28)_0%,rgba(226,74,34,0)_70%)] blur-2xl will-change-transform"
+        className="absolute -right-24 -top-24 h-[480px] w-[480px] rounded-full bg-[radial-gradient(circle,rgba(226,74,34,0.32)_0%,rgba(226,74,34,0)_70%)] blur-3xl will-change-transform"
+      />
+      <motion.div
+        aria-hidden="true"
+        style={prefersReducedMotion ? undefined : { y: secondaryGlowY }}
+        animate={
+          prefersReducedMotion
+            ? undefined
+            : {
+                opacity: [0.14, 0.26, 0.14],
+                scale: [1, 1.06, 1],
+              }
+        }
+        transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute -left-32 bottom-10 h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle,rgba(255,143,102,0.22)_0%,rgba(255,143,102,0)_72%)] blur-3xl will-change-transform"
       />
 
+      {/* Architectural grid lines & slow orbital ring */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 1200 720"
+        viewBox="0 0 1440 820"
         fill="none"
-        className="absolute inset-0 h-full w-full opacity-25"
+        className="absolute inset-0 h-full w-full opacity-30"
         preserveAspectRatio="xMidYMid slice"
       >
-        <path d="M0 140H1200" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-        <path d="M0 520H1200" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
-        <path d="M780 0V720" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+        <path d="M0 148H1440" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+        <path d="M0 610H1440" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+        <path d="M840 0V820" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
         <motion.circle
-          cx="960"
-          cy="180"
-          r="150"
-          stroke="rgba(255,143,102,0.22)"
+          cx="1140"
+          cy="210"
+          r="172"
+          stroke="rgba(255,143,102,0.28)"
           strokeWidth="1"
           strokeDasharray="6 10"
           animate={prefersReducedMotion ? undefined : { rotate: 360 }}
-          transition={{ duration: 72, repeat: Infinity, ease: "linear" }}
-          style={{ originX: "960px", originY: "180px" }}
+          transition={{ duration: 76, repeat: Infinity, ease: "linear" }}
+          style={{ originX: "1140px", originY: "210px" }}
+        />
+        <motion.circle
+          cx="1140"
+          cy="210"
+          r="242"
+          stroke="rgba(255,255,255,0.1)"
+          strokeWidth="1"
+          strokeDasharray="12 18"
+          animate={prefersReducedMotion ? undefined : { rotate: -360 }}
+          transition={{ duration: 96, repeat: Infinity, ease: "linear" }}
+          style={{ originX: "1140px", originY: "210px" }}
         />
       </svg>
     </div>
@@ -165,19 +211,28 @@ export function HeroParallaxBackdrop({
 export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
   const prefersReducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
   const [hoverPaused, setHoverPaused] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
+
+  const deckWrapperRef = useRef<HTMLDivElement | null>(null);
   const touchStartXRef = useRef<number | null>(null);
+
+  const { scrollYProgress } = useScroll({
+    target: deckWrapperRef,
+    offset: ["start end", "end start"],
+  });
+  const scrollFloatY = useTransform(scrollYProgress, [0, 1], [14, -22]);
 
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
-  const springX = useSpring(pointerX, { stiffness: 150, damping: 24 });
-  const springY = useSpring(pointerY, { stiffness: 150, damping: 24 });
+  const springX = useSpring(pointerX, { stiffness: 140, damping: 24 });
+  const springY = useSpring(pointerY, { stiffness: 140, damping: 24 });
 
-  const backCardX = useTransform(springX, [-0.5, 0.5], [14, -14]);
-  const backCardY = useTransform(springY, [-0.5, 0.5], [10, -10]);
-  const midCardX = useTransform(springX, [-0.5, 0.5], [8, -8]);
-  const midCardY = useTransform(springY, [-0.5, 0.5], [5, -5]);
+  const backCardX = useTransform(springX, [-0.5, 0.5], [18, -18]);
+  const backCardY = useTransform(springY, [-0.5, 0.5], [12, -12]);
+  const midCardX = useTransform(springX, [-0.5, 0.5], [10, -10]);
+  const midCardY = useTransform(springY, [-0.5, 0.5], [7, -7]);
 
   const deckItems: HeroDeckItem[] =
     items.length > 0 ? items.slice(0, 4) : PLATFORM_FALLBACK_DECK;
@@ -186,12 +241,14 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
   const activeItem = deckItems[safeIndex] ?? deckItems[0];
   const secondaryItem = deckItems[(safeIndex + 1) % deckItems.length];
   const tertiaryItem = deckItems[(safeIndex + 2) % deckItems.length];
-  const isPlaying = !prefersReducedMotion && !hoverPaused && !userPaused && deckItems.length > 1;
+  const isPlaying =
+    !prefersReducedMotion && !hoverPaused && !userPaused && deckItems.length > 1;
 
   useEffect(() => {
     if (!isPlaying) return;
 
     const timer = window.setInterval(() => {
+      setDirection(1);
       setActiveIndex((prev) => (prev + 1) % deckItems.length);
     }, AUTO_ADVANCE_MS);
 
@@ -199,16 +256,25 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
   }, [isPlaying, deckItems.length]);
 
   function handlePrev() {
+    setDirection(-1);
     setActiveIndex((prev) => (prev - 1 + deckItems.length) % deckItems.length);
   }
 
   function handleNext() {
+    setDirection(1);
     setActiveIndex((prev) => (prev + 1) % deckItems.length);
   }
 
+  function handleSelect(idx: number) {
+    setDirection(idx >= safeIndex ? 1 : -1);
+    setActiveIndex(idx);
+  }
+
   return (
-    <div
-      className="relative flex flex-col justify-center"
+    <motion.div
+      ref={deckWrapperRef}
+      style={prefersReducedMotion ? undefined : { y: scrollFloatY }}
+      className="relative flex flex-col justify-center will-change-transform"
       onMouseEnter={() => setHoverPaused(true)}
       onMouseLeave={() => {
         setHoverPaused(false);
@@ -224,48 +290,54 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
         pointerY.set((event.clientY - rect.top) / rect.height - 0.5);
       }}
     >
-      <div className="relative mx-auto w-full max-w-[540px] lg:ml-auto lg:mr-0">
+      <div className="relative mx-auto w-full max-w-[560px] lg:ml-auto lg:mr-0">
+        {/* Depth Layer 2: Tertiary fanned card */}
         {deckItems.length > 2 && tertiaryItem ? (
           <motion.div
             aria-hidden="true"
             style={prefersReducedMotion ? undefined : { x: backCardX, y: backCardY }}
-            className="pointer-events-none absolute -right-4 -top-4 bottom-8 left-6 hidden overflow-hidden rounded-2xl border border-white/12 bg-[#1A202D] sm:block"
+            className="pointer-events-none absolute -right-5 -top-5 bottom-10 left-8 hidden overflow-hidden rounded-2xl border border-white/12 bg-[#1A202E] shadow-xl sm:block"
           >
             <EventCoverImage
               src={tertiaryItem.coverImageUrl}
               category={tertiaryItem.category}
               seedKey={tertiaryItem.id}
               alt=""
-              className="h-full w-full object-cover opacity-20"
+              className="h-full w-full object-cover opacity-22"
             />
-            <div className="absolute inset-0 bg-[#141822]/75" />
+            <div className="absolute inset-0 bg-[#121620]/75" />
           </motion.div>
         ) : null}
 
+        {/* Depth Layer 1: Secondary peeking card (clickable to advance) */}
         {deckItems.length > 1 && secondaryItem ? (
-          <motion.div
-            aria-hidden="true"
+          <motion.button
+            type="button"
+            onClick={handleNext}
+            aria-label={`Jump to next showcase: ${secondaryItem.title}`}
             style={prefersReducedMotion ? undefined : { x: midCardX, y: midCardY }}
-            className="pointer-events-none absolute -right-2 -top-2 bottom-4 left-3 hidden overflow-hidden rounded-2xl border border-white/18 bg-[#151A25] sm:block"
+            className="group/peek absolute -right-2.5 -top-2.5 bottom-5 left-4 hidden cursor-pointer overflow-hidden rounded-2xl border border-white/18 bg-[#151A26] text-left shadow-xl transition-colors hover:border-[#FF8F66]/45 sm:block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
           >
             <EventCoverImage
               src={secondaryItem.coverImageUrl}
               category={secondaryItem.category}
               seedKey={secondaryItem.id}
               alt=""
-              className="h-full w-full object-cover opacity-30"
+              className="h-full w-full object-cover opacity-32 transition-opacity group-hover/peek:opacity-45"
             />
-            <div className="absolute inset-0 bg-linear-to-b from-[#141822]/85 to-[#12161F]/95" />
-            <div className="relative z-10 p-4 font-mono text-[11px] text-white/55 truncate">
-              Up next · {secondaryItem.title}
+            <div className="absolute inset-0 bg-linear-to-b from-[#131722]/88 to-[#12161F]/96" />
+            <div className="relative z-10 flex items-center justify-between gap-2 px-4 py-3 font-mono text-[11px] text-white/65">
+              <span className="truncate">Up next · {secondaryItem.title}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#FF8F66]" aria-hidden="true" />
             </div>
-          </motion.div>
+          </motion.button>
         ) : null}
 
+        {/* Active Foreground Card */}
         <motion.div
-          initial={prefersReducedMotion ? undefined : { y: 20, opacity: 0.01 }}
+          initial={prefersReducedMotion ? undefined : { y: 24, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.6, delay: 0.1, ease: EASE_OUT_EXPO }}
+          transition={{ duration: 0.65, delay: 0.14, ease: EASE_OUT_EXPO }}
           onKeyDown={(event) => {
             if (event.key === "ArrowRight") {
               event.preventDefault();
@@ -290,10 +362,10 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
           tabIndex={0}
           aria-roledescription="carousel"
           aria-label="Featured event showcase"
-          className="relative overflow-hidden rounded-2xl border border-white/18 bg-[#12161F] shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+          className="relative overflow-hidden rounded-2xl border border-white/20 bg-[#12161F] shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
         >
-          {isPlaying ? (
-            <div aria-hidden="true" className="h-[2px] w-full bg-white/10">
+          <div aria-hidden="true" className="h-[3px] w-full bg-white/10">
+            {isPlaying ? (
               <motion.div
                 key={`hero-progress-${activeItem.id}-${safeIndex}`}
                 initial={{ scaleX: 0 }}
@@ -301,18 +373,20 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
                 transition={{ duration: AUTO_ADVANCE_MS / 1000, ease: "linear" }}
                 className="h-full origin-left bg-[#E24A22]"
               />
-            </div>
-          ) : (
-            <div aria-hidden="true" className="h-[2px] w-full bg-white/10" />
-          )}
+            ) : (
+              <div className="h-full w-full bg-white/15" />
+            )}
+          </div>
 
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
               key={activeItem.id}
-              initial={prefersReducedMotion ? undefined : { opacity: 0.01, x: 18 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, x: -18 }}
-              transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+              custom={direction}
+              variants={prefersReducedMotion ? undefined : SLIDE_VARIANTS}
+              initial={prefersReducedMotion ? undefined : "enter"}
+              animate="center"
+              exit={prefersReducedMotion ? undefined : "exit"}
+              transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
             >
               <Link
                 href={activeItem.href}
@@ -329,26 +403,26 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
                   aria-hidden="true"
                   className="absolute inset-0 bg-linear-to-t from-[#0B0D11] via-[#0B0D11]/35 to-transparent"
                 />
-                <div className="absolute left-5 right-5 top-4 flex items-center justify-between text-xs font-mono text-white/95">
+                <div className="absolute left-6 right-6 top-4 flex items-center justify-between text-xs font-mono text-white/95">
                   <span className="tabular-nums">
                     {String(safeIndex + 1).padStart(2, "0")} /{" "}
                     {String(deckItems.length).padStart(2, "0")}
                   </span>
-                  <span className="tabular-nums text-[#FF8F66]">
+                  <span className="tabular-nums font-semibold text-[#FF8F66]">
                     {activeItem.availabilityLabel}
                   </span>
                 </div>
-                <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
+                <div className="absolute bottom-4 left-6 right-6 flex items-end justify-between gap-3">
                   <p className="font-mono text-xs font-medium text-white/95">
                     {activeItem.category ?? "Featured"} · {activeItem.region}
                   </p>
-                  <span className="font-mono text-xs font-semibold text-white tabular-nums">
+                  <span className="font-mono text-sm font-bold text-white tabular-nums">
                     {activeItem.priceLabel}
                   </span>
                 </div>
               </Link>
 
-              <div className="space-y-5 p-6">
+              <div className="space-y-5 p-6 sm:p-7">
                 <div>
                   <h2 className="line-clamp-2 font-display text-2xl font-bold leading-snug tracking-tight text-white">
                     <Link
@@ -359,25 +433,25 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
                     </Link>
                   </h2>
 
-                  <div className="mt-3.5 space-y-2 text-sm text-white/75">
-                    <p className="flex items-center gap-2 font-mono text-xs tabular-nums">
+                  <div className="mt-4 space-y-2 text-sm text-white/75">
+                    <p className="flex items-center gap-2.5 font-mono text-xs tabular-nums">
                       <Calendar className="h-4 w-4 shrink-0 text-[#FF8F66]" aria-hidden="true" />
                       <span className="truncate">{activeItem.schedule}</span>
                     </p>
-                    <p className="flex items-center gap-2">
+                    <p className="flex items-center gap-2.5">
                       <MapPin className="h-4 w-4 shrink-0 text-[#FF8F66]" aria-hidden="true" />
                       <span className="truncate">{activeItem.venueLabel}</span>
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/12 pt-5">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={handlePrev}
                       aria-label="Previous featured showcase"
-                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/5 text-white transition-colors hover:border-white/40 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/5 text-white transition-colors hover:border-white/45 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -385,7 +459,7 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
                       type="button"
                       onClick={handleNext}
                       aria-label="Next featured showcase"
-                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/5 text-white transition-colors hover:border-white/40 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/5 text-white transition-colors hover:border-white/45 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
                     >
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -393,8 +467,12 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
                       type="button"
                       onClick={() => setUserPaused((prev) => !prev)}
                       aria-pressed={userPaused}
-                      aria-label={userPaused ? "Resume hero showcase auto-advance" : "Pause hero showcase auto-advance"}
-                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/5 text-white transition-colors hover:border-white/40 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+                      aria-label={
+                        userPaused
+                          ? "Resume hero showcase auto-advance"
+                          : "Pause hero showcase auto-advance"
+                      }
+                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/5 text-white transition-colors hover:border-white/45 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
                     >
                       {userPaused ? (
                         <Play className="h-4 w-4" aria-hidden="true" />
@@ -422,28 +500,28 @@ export function LandingHeroCardDeck({ items }: { items: HeroDeckItem[] }) {
 
         {deckItems.length > 1 ? (
           <div className="mt-4 flex items-center justify-between gap-4 px-1">
-            <div className="flex items-center gap-1.5" role="group" aria-label="Hero deck slides">
+            <div className="flex items-center gap-2" role="group" aria-label="Hero deck slides">
               {deckItems.map((item, idx) => {
                 const isSelected = idx === safeIndex;
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setActiveIndex(idx)}
+                    onClick={() => handleSelect(idx)}
                     aria-label={`Select showcase ${idx + 1}: ${item.title}`}
                     className={`h-2 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
-                      isSelected ? "w-8 bg-[#E24A22]" : "w-2 bg-white/30 hover:bg-white/60"
+                      isSelected ? "w-9 bg-[#E24A22]" : "w-2.5 bg-white/30 hover:bg-white/65"
                     }`}
                   />
                 );
               })}
             </div>
-            <p className="font-mono text-xs text-white/55 tabular-nums">
-              {userPaused ? "Paused" : "Auto-rotating"}
+            <p className="font-mono text-xs text-white/60 tabular-nums">
+              {userPaused ? "Paused" : hoverPaused ? "Hover paused" : "Auto-rotating"}
             </p>
           </div>
         ) : null}
       </div>
-    </div>
+    </motion.div>
   );
 }

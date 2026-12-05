@@ -181,7 +181,7 @@ export function LandingEventCarousel({
 
   return (
     <div
-      className="space-y-6"
+      className="space-y-7"
       onMouseEnter={() => setHoverPaused(true)}
       onMouseLeave={() => setHoverPaused(false)}
       onFocusCapture={() => setHoverPaused(true)}
@@ -189,7 +189,7 @@ export function LandingEventCarousel({
     >
       <div className="relative flex flex-col justify-between gap-5 border-b border-[#E4E4DE] pb-6 lg:flex-row lg:items-end">
         <div>
-          <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
+          <p className="font-mono text-xs font-semibold tracking-wider text-[#E24A22]">
             Fresh &amp; Scheduled
           </p>
           <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
@@ -215,7 +215,7 @@ export function LandingEventCarousel({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => handleTabChange(tab.id)}
-                  className={`relative inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
+                  className={`relative inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
                     isSelected ? "text-white" : "text-[#575B66] hover:text-[#0B0D11]"
                   }`}
                 >
@@ -251,8 +251,12 @@ export function LandingEventCarousel({
                 type="button"
                 onClick={() => setUserPaused((prev) => !prev)}
                 aria-pressed={userPaused}
-                aria-label={userPaused ? "Resume carousel auto-rotation" : "Pause carousel auto-rotation"}
-                className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-[#DFDFD8] bg-white px-3 text-xs font-semibold text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+                aria-label={
+                  userPaused
+                    ? "Resume carousel auto-rotation"
+                    : "Pause carousel auto-rotation"
+                }
+                className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-[#DFDFD8] bg-white px-3.5 text-xs font-semibold text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
               >
                 {userPaused ? (
                   <>
@@ -289,17 +293,17 @@ export function LandingEventCarousel({
           </div>
         </div>
 
-        {isAutoPlaying ? (
-          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-transparent">
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-transparent">
+          {isAutoPlaying ? (
             <motion.div
               key={`carousel-progress-${activeTab}-${clampedIndex}`}
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
               transition={{ duration: AUTO_ADVANCE_MS / 1000, ease: "linear" }}
-              className="h-full origin-left bg-[#E24A22]/75"
+              className="h-full origin-left bg-[#E24A22]"
             />
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
       <div
@@ -331,15 +335,15 @@ export function LandingEventCarousel({
         }}
         aria-roledescription="carousel"
         aria-label={`${activeTab === "upcoming" ? "Upcoming" : "Newly added"} events carousel`}
-        className="overflow-hidden pb-4 pt-2 focus-visible:outline-none"
+        className="overflow-hidden pb-5 pt-2 focus-visible:outline-none"
       >
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeTab}
-            initial={prefersReducedMotion ? undefined : { opacity: 0.01, y: 8 }}
+            initial={prefersReducedMotion ? undefined : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+            transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
           >
             <motion.div
               ref={trackRef}
@@ -347,7 +351,7 @@ export function LandingEventCarousel({
               transition={
                 prefersReducedMotion
                   ? { duration: 0 }
-                  : { type: "spring", stiffness: 270, damping: 32, mass: 0.9 }
+                  : { type: "spring", stiffness: 260, damping: 30, mass: 0.9 }
               }
               className="flex gap-6 will-change-transform"
             >
@@ -363,9 +367,15 @@ export function LandingEventCarousel({
                 return (
                   <motion.article
                     key={`${activeTab}-${event.id}`}
-                    whileHover={prefersReducedMotion ? undefined : { y: -5 }}
-                    transition={{ type: "spring", stiffness: 340, damping: 26 }}
-                    className="group flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-[#DFDFD8] bg-white transition-colors duration-200 hover:border-[#0B0D11]/30 hover:shadow-lg sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
+                    initial={prefersReducedMotion ? undefined : { opacity: 0, y: 18 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    whileHover={prefersReducedMotion ? undefined : { y: -6 }}
+                    viewport={{ once: true, amount: "some" }}
+                    transition={{
+                      y: { type: "spring", stiffness: 320, damping: 24 },
+                      opacity: { duration: 0.45, delay: Math.min(idx, 3) * 0.06, ease: EASE_OUT_EXPO },
+                    }}
+                    className="group flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-[#DFDFD8] bg-white transition-colors duration-200 hover:border-[#0B0D11]/35 hover:shadow-lg sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
                   >
                     <Link
                       href={`/discover/${event.id}`}
@@ -376,11 +386,11 @@ export function LandingEventCarousel({
                         category={event.category}
                         seedKey={event.id}
                         alt={event.title}
-                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
                       />
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0B0D11]/85 via-[#0B0D11]/20 to-transparent"
+                        className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0B0D11]/86 via-[#0B0D11]/20 to-transparent"
                       />
 
                       <div className="absolute left-5 right-5 top-4 flex items-center justify-between text-xs font-mono text-white/90">
@@ -388,7 +398,7 @@ export function LandingEventCarousel({
                           {String(idx + 1).padStart(2, "0")}.
                         </span>
                         {activeTab === "newest" ? (
-                          <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#FF8F66]">
+                          <span className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-[#FF8F66]">
                             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                             New listing
                           </span>
@@ -399,7 +409,7 @@ export function LandingEventCarousel({
                         <span className="truncate capitalize">
                           {event.venueMode.toLowerCase()}
                         </span>
-                        <span className="font-mono tabular-nums text-[#FFB196]">
+                        <span className="font-mono font-semibold tabular-nums text-[#FFB196]">
                           {availabilityLabel}
                         </span>
                       </div>
@@ -443,7 +453,10 @@ export function LandingEventCarousel({
                         <div className="flex items-center justify-between gap-3 border-t border-[#E4E4DE] pt-4">
                           <div className="min-w-0">
                             <p className="flex items-center gap-1.5 truncate text-xs text-[#575B66]">
-                              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#575B66]/70" aria-hidden="true" />
+                              <MapPin
+                                className="h-3.5 w-3.5 shrink-0 text-[#575B66]/70"
+                                aria-hidden="true"
+                              />
                               <span className="truncate">{formatVenueLine(event)}</span>
                             </p>
                             <p className="mt-1 font-mono text-base font-bold text-[#0B0D11] tabular-nums">
@@ -472,33 +485,40 @@ export function LandingEventCarousel({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-        <div className="flex items-center gap-1.5" role="group" aria-label="Carousel slides">
-          {Array.from({ length: slideCount }).map((_, idx) => {
-            const isCurrent = idx === clampedIndex;
-            const slideEvent = activeEvents[idx];
-            return (
-              <button
-                key={`slide-dot-${activeTab}-${idx}`}
-                type="button"
-                onClick={() => goToIndex(idx)}
-                aria-label={`Go to slide ${idx + 1}${slideEvent ? `: ${slideEvent.title}` : ""}`}
-                className={`h-2 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
-                  isCurrent
-                    ? "w-8 bg-[#E24A22]"
-                    : "w-2.5 bg-[#D6D6CE] hover:bg-[#575B66]"
-                }`}
-              />
-            );
-          })}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Carousel slides">
+            {Array.from({ length: slideCount }).map((_, idx) => {
+              const isCurrent = idx === clampedIndex;
+              const slideEvent = activeEvents[idx];
+              return (
+                <button
+                  key={`slide-dot-${activeTab}-${idx}`}
+                  type="button"
+                  onClick={() => goToIndex(idx)}
+                  aria-label={`Go to slide ${idx + 1}${slideEvent ? `: ${slideEvent.title}` : ""}`}
+                  className={`h-2 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
+                    isCurrent
+                      ? "w-9 bg-[#E24A22]"
+                      : "w-2.5 bg-[#D6D6CE] hover:bg-[#575B66]"
+                  }`}
+                />
+              );
+            })}
+          </div>
+          {maxIndex > 0 ? (
+            <span className="font-mono text-xs text-[#575B66]">
+              {userPaused ? "Paused" : hoverPaused ? "Hover paused" : "Auto-playing"}
+            </span>
+          ) : null}
         </div>
 
         <Link
           href={activeTab === "upcoming" ? "/discover?sort=date" : "/discover"}
-          className="group inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-[#0B0D11] transition-colors hover:text-[#E24A22]"
+          className="group inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-[#0B0D11] transition-colors hover:text-[#E24A22]"
         >
           {activeTab === "upcoming" ? "Browse full upcoming calendar" : "Explore all listings"}
           <ArrowRight
-            className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+            className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1"
             aria-hidden="true"
           />
         </Link>

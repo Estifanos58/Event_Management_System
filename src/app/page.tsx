@@ -5,16 +5,7 @@ import {
   ModerationBanStatus,
   TicketStatus,
 } from "@prisma/client";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CreditCard,
-  LineChart,
-  MapPin,
-  QrCode,
-  Ticket,
-} from "lucide-react";
-import { PublicEventCard } from "@/components/public/event-card";
+import { ArrowRight, ArrowUpRight, MapPin } from "lucide-react";
 import { EventCoverImage } from "@/components/public/event-cover-image";
 import { LandingCategoryShowcase } from "@/components/public/landing-category-showcase";
 import { LandingEventCarousel } from "@/components/public/landing-event-carousel";
@@ -25,6 +16,8 @@ import {
 } from "@/components/public/landing-hero-deck";
 import { LandingSearchDock } from "@/components/public/landing-search-dock";
 import {
+  CtaArchitecturalBackdrop,
+  HeroAccentRule,
   HeroTextReveal,
   MotionCardLift,
   MotionMetricCounter,
@@ -69,6 +62,16 @@ function formatAvailability(event: DiscoveryEventCard) {
   if (event.soldOut) return "Sold out";
   if (event.remainingTickets === null) return "Open registration";
   return `${event.remainingTickets} left`;
+}
+
+function formatVenueSummary(event: DiscoveryEventCard) {
+  if (event.venueMode === "VIRTUAL") {
+    return `Virtual · ${event.organizer.region}`;
+  }
+  if (event.venueName) {
+    return `${event.venueName} · ${event.organizer.region}`;
+  }
+  return event.organizer.region;
 }
 
 async function loadLandingOverview() {
@@ -243,8 +246,8 @@ export default async function HomePage() {
   const heroBackdropUrl = "/images/hero-banner.jpg";
   const heroDeckEvents = assignDistinctLandingCovers(rawSpotlight.slice(0, 4), [heroBackdropUrl]);
 
-  // Offset spotlight reservations so Spotlight Lead and Secondary cards never mirror the hero backdrop
-  const spotlightEvents = assignDistinctLandingCovers(rawSpotlight.slice(0, 3), [
+  // Keep Spotlight lead + 3 secondary cards visually distinct from the hero backdrop and each other
+  const spotlightEvents = assignDistinctLandingCovers(rawSpotlight.slice(0, 4), [
     heroBackdropUrl,
     ...(heroDeckEvents[0]?.coverImageUrl &&
     isGenericStockCover(rawSpotlight[0]?.coverImageUrl)
@@ -253,7 +256,7 @@ export default async function HomePage() {
   ]);
 
   const leadFeatured = spotlightEvents[0];
-  const secondaryFeatured = spotlightEvents.slice(1, 3);
+  const secondaryFeatured = spotlightEvents.slice(1, 4);
 
   const upcomingCarouselEvents = assignDistinctLandingCovers(overview.upcomingEvents, [
     heroBackdropUrl,
@@ -267,12 +270,7 @@ export default async function HomePage() {
     title: item.title,
     category: item.category,
     region: item.organizer.region,
-    venueLabel:
-      item.venueMode === "VIRTUAL"
-        ? `Virtual broadcast · ${item.organizer.region}`
-        : item.venueName
-          ? `${item.venueName} · ${item.organizer.region}`
-          : item.organizer.region,
+    venueLabel: formatVenueSummary(item),
     schedule: formatDateTimeInTimezone(item.startAt, item.timezone),
     priceLabel: formatEventPrice(item.minPrice, item.currency),
     availabilityLabel: formatAvailability(item),
@@ -280,30 +278,30 @@ export default async function HomePage() {
     href: `/discover/${item.id}`,
   }));
 
-  const organizerCapabilities = [
+  const heroMetrics = [
     {
-      index: "01",
-      icon: Ticket,
-      title: "Tiered Ticketing",
-      detail: "Early-bird waves, VIP allotments, and 10-minute atomic seat holds.",
+      label: "Live events",
+      value: overview.discoverableTotal,
+      suffix: "",
+      detail: "Open in public catalog",
     },
     {
-      index: "02",
-      icon: CreditCard,
-      title: "Ethiopian & Card Payments",
-      detail: "Chapa, Telebirr, CBE Birr, and SantimPay with verified webhooks.",
+      label: "Verified organizers",
+      value: overview.organizationCount,
+      suffix: "",
+      detail: "KYC-approved hubs",
     },
     {
-      index: "03",
-      icon: QrCode,
-      title: "Signed QR Check-In",
-      detail: "Gate-scoped QR validation with offline scan queuing and sync.",
+      label: "Active regions",
+      value: overview.regionCount,
+      suffix: "",
+      detail: "Timezone-true listings",
     },
     {
-      index: "04",
-      icon: LineChart,
-      title: "Live Analytics & Payouts",
-      detail: "Real-time gate throughput, conversion tracking, and settlement ledgers.",
+      label: "Issued passes",
+      value: overview.ticketCount,
+      suffix: "+",
+      detail: "Signed QR tickets",
     },
   ] as const;
 
@@ -320,35 +318,35 @@ export default async function HomePage() {
               alt="Dinkinesh flagship live stage and auditorium"
             />
 
-            <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-24 pt-14 sm:px-6 lg:pb-32 lg:pt-24">
+            <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-28 pt-16 sm:px-6 lg:pb-36 lg:pt-24">
               <div className="grid gap-14 lg:grid-cols-[1.06fr_0.94fr] lg:items-center">
                 <div>
                   <HeroTextReveal delay={0}>
-                    <div className="flex items-center gap-3">
-                      <span className="h-[2px] w-9 bg-[#E24A22]" aria-hidden="true" />
+                    <div className="flex items-center gap-3.5">
+                      <HeroAccentRule delay={0.05} />
                       <p className="font-mono text-xs font-semibold tracking-wider text-[#FF8F66]">
                         Dinkinesh Event Registry
                       </p>
                     </div>
                   </HeroTextReveal>
 
-                  <HeroTextReveal delay={0.07}>
-                    <h1 className="mt-6 max-w-2xl text-balance font-display text-[clamp(2.55rem,4.7vw,4.35rem)] font-extrabold leading-[1.03] tracking-tight text-white">
+                  <HeroTextReveal delay={0.08}>
+                    <h1 className="mt-6 max-w-2xl text-balance font-display text-[clamp(2.65rem,4.9vw,4.5rem)] font-extrabold leading-[1.02] tracking-tight text-white">
                       Remarkable gatherings, engineered from ticket to gate.
                     </h1>
                   </HeroTextReveal>
 
-                  <HeroTextReveal delay={0.14}>
-                    <p className="mt-6 max-w-xl text-base leading-[1.68] text-white/80 sm:text-lg">
+                  <HeroTextReveal delay={0.16}>
+                    <p className="mt-6 max-w-xl text-base leading-[1.7] text-white/82 sm:text-lg">
                       Discover technical summits, live concerts, design exhibitions, and founder forums across regional hubs—with timezone-true schedules, local mobile checkout, and instant digital passes.
                     </p>
                   </HeroTextReveal>
 
-                  <HeroTextReveal delay={0.21}>
+                  <HeroTextReveal delay={0.24}>
                     <div className="mt-9 flex flex-wrap items-center gap-4">
                       <Link
                         href="/discover"
-                        className="group inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#E24A22] px-7 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8F66]"
+                        className="group inline-flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#E24A22] px-7 text-sm font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8F66]"
                       >
                         Explore live events
                         <ArrowRight
@@ -358,7 +356,7 @@ export default async function HomePage() {
                       </Link>
                       <Link
                         href="/register"
-                        className="group inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/6 px-6 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-150 hover:border-white/55 hover:bg-white/14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        className="group inline-flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/6 px-6 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-white/55 hover:bg-white/14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         Host an event
                         <ArrowUpRight
@@ -367,57 +365,48 @@ export default async function HomePage() {
                         />
                       </Link>
                     </div>
-
-                    <div className="mt-12 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-white/15 pt-8 sm:grid-cols-4">
-                      <div>
-                        <p className="text-xs font-medium text-white/65">Live events</p>
-                        <p className="mt-1.5 font-mono text-2xl font-bold text-white tabular-nums sm:text-3xl">
-                          <MotionMetricCounter value={overview.discoverableTotal} />
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-white/65">Verified organizers</p>
-                        <p className="mt-1.5 font-mono text-2xl font-bold text-white tabular-nums sm:text-3xl">
-                          <MotionMetricCounter value={overview.organizationCount} />
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-white/65">Active regions</p>
-                        <p className="mt-1.5 font-mono text-2xl font-bold text-white tabular-nums sm:text-3xl">
-                          <MotionMetricCounter value={overview.regionCount} />
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-white/65">Active passes</p>
-                        <p className="mt-1.5 font-mono text-2xl font-bold text-white tabular-nums sm:text-3xl">
-                          <MotionMetricCounter value={overview.ticketCount} suffix="+" />
-                        </p>
-                      </div>
-                    </div>
                   </HeroTextReveal>
                 </div>
 
                 <LandingHeroCardDeck items={heroDeckItems} />
               </div>
+
+              {/* Full-width Architectural Proof Metrics Strip below Hero Split */}
+              <MotionStaggerGrid
+                staggerDelay={0.08}
+                className="mt-14 grid grid-cols-2 gap-6 border-t border-white/14 pt-8 sm:grid-cols-4 lg:mt-16"
+              >
+                {heroMetrics.map((metric) => (
+                  <MotionStaggerItem key={metric.label}>
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-white/65">{metric.label}</p>
+                      <p className="font-mono text-3xl font-bold text-white tabular-nums sm:text-4xl">
+                        <MotionMetricCounter value={metric.value} suffix={metric.suffix} />
+                      </p>
+                      <p className="text-xs text-white/50">{metric.detail}</p>
+                    </div>
+                  </MotionStaggerItem>
+                ))}
+              </MotionStaggerGrid>
             </div>
           </section>
 
           {/* 2. PROMINENT FLOATING MULTI-FILTER EVENT SEARCH BAR */}
           <section
             aria-label="Search upcoming events"
-            className="relative z-20 mx-auto -mt-12 w-full max-w-7xl px-4 sm:px-6"
+            className="relative z-20 mx-auto -mt-14 w-full max-w-7xl px-4 sm:px-6"
           >
             <LandingSearchDock categoryCounts={overview.categoryCounts} />
           </section>
 
           {/* 3. FEATURED SPOTLIGHT & UPCOMING CAROUSEL */}
-          <section className="mx-auto w-full max-w-7xl px-4 pb-12 pt-20 sm:px-6 lg:pt-24">
+          <section className="mx-auto w-full max-w-7xl px-4 pb-12 pt-20 sm:px-6 lg:pt-28">
             {leadFeatured ? (
-              <MotionReveal>
-                <div className="mb-20">
+              <div className="mb-24">
+                <MotionReveal>
                   <div className="flex flex-col justify-between gap-4 border-b border-[#E4E4DE] pb-6 sm:flex-row sm:items-end">
                     <div>
-                      <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
+                      <p className="font-mono text-xs font-semibold tracking-wider text-[#E24A22]">
                         Featured Spotlight
                       </p>
                       <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
@@ -435,9 +424,11 @@ export default async function HomePage() {
                       />
                     </Link>
                   </div>
+                </MotionReveal>
 
-                  <div className="mt-8 grid gap-6 lg:grid-cols-12 lg:items-stretch">
-                    <MotionCardLift className="group flex flex-col overflow-hidden rounded-2xl border border-[#DFDFD8] bg-white transition-colors duration-200 hover:border-[#0B0D11]/30 hover:shadow-lg lg:col-span-7">
+                <div className="mt-8 grid gap-6 lg:grid-cols-12 lg:items-stretch">
+                  <MotionReveal delay={0.05} className="lg:col-span-7">
+                    <MotionCardLift className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#DFDFD8] bg-white transition-colors duration-200 hover:border-[#0B0D11]/35 hover:shadow-lg">
                       <Link
                         href={`/discover/${leadFeatured.id}`}
                         className="relative block aspect-16/10 overflow-hidden bg-[#0B0D11]"
@@ -447,17 +438,17 @@ export default async function HomePage() {
                           category={leadFeatured.category}
                           seedKey={leadFeatured.id}
                           alt={leadFeatured.title}
-                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
                         />
                         <div
                           aria-hidden="true"
-                          className="absolute inset-0 bg-linear-to-t from-[#0B0D11]/88 via-[#0B0D11]/25 to-transparent"
+                          className="absolute inset-0 bg-linear-to-t from-[#0B0D11]/90 via-[#0B0D11]/25 to-transparent"
                         />
                         <div className="absolute bottom-4 left-6 right-6 flex items-center justify-between text-xs font-mono text-white/95">
                           <span className="capitalize">
                             {leadFeatured.venueMode.toLowerCase()} · {leadFeatured.organizer.region}
                           </span>
-                          <span className="tabular-nums text-[#FFB196]">
+                          <span className="font-semibold tabular-nums text-[#FFB196]">
                             {formatAvailability(leadFeatured)}
                           </span>
                         </div>
@@ -476,7 +467,7 @@ export default async function HomePage() {
                           <span>{leadFeatured.organizer.name}</span>
                         </p>
 
-                        <h3 className="mt-3 font-display text-2xl font-extrabold leading-snug tracking-tight text-[#0B0D11] sm:text-[1.85rem]">
+                        <h3 className="mt-3 font-display text-2xl font-extrabold leading-snug tracking-tight text-[#0B0D11] sm:text-[1.95rem]">
                           <Link
                             href={`/discover/${leadFeatured.id}`}
                             className="transition-colors group-hover:text-[#E24A22]"
@@ -495,9 +486,7 @@ export default async function HomePage() {
                             <div>
                               <p className="flex items-center gap-1.5 text-xs text-[#575B66]">
                                 <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                <span>
-                                  {leadFeatured.venueName ?? leadFeatured.organizer.region}
-                                </span>
+                                <span>{formatVenueSummary(leadFeatured)}</span>
                               </p>
                               <span className="mt-1 block font-mono text-lg font-bold text-[#0B0D11] tabular-nums">
                                 {formatEventPrice(leadFeatured.minPrice, leadFeatured.currency)}
@@ -517,42 +506,112 @@ export default async function HomePage() {
                         </div>
                       </div>
                     </MotionCardLift>
+                  </MotionReveal>
 
-                    <div className="flex flex-col gap-6 lg:col-span-5">
-                      {secondaryFeatured.length > 0 ? (
-                        secondaryFeatured.map((event) => (
-                          <PublicEventCard key={event.id} event={event} showDescription />
-                        ))
-                      ) : (
-                        <div className="flex h-full flex-col justify-between rounded-2xl border border-[#DFDFD8] bg-white p-7">
-                          <div>
-                            <p className="font-mono text-xs text-[#E24A22]">Curated Directory</p>
-                            <h3 className="mt-2 font-display text-2xl font-bold text-[#0B0D11]">
-                              Discover events by discipline, venue, or date
-                            </h3>
-                            <p className="mt-3 text-base leading-relaxed text-[#575B66]">
-                              Browse open registrations and verified regional hubs across conferences, music nights, and design showcases.
-                            </p>
-                          </div>
-                          <Link
-                            href="/discover"
-                            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl border border-[#DCDCD5] px-5 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]"
-                          >
-                            Browse all events
-                          </Link>
+                  {/* Balanced Compact Horizontal Secondary Spotlight Cards */}
+                  <MotionStaggerGrid
+                    staggerDelay={0.09}
+                    className="flex flex-col gap-5 lg:col-span-5"
+                  >
+                    {secondaryFeatured.length > 0 ? (
+                      secondaryFeatured.map((event) => {
+                        const schedule = formatDateTimeInTimezone(event.startAt, event.timezone);
+                        const price = formatEventPrice(event.minPrice, event.currency);
+                        return (
+                          <MotionStaggerItem key={event.id} className="flex-1">
+                            <MotionCardLift className="group grid h-full overflow-hidden rounded-2xl border border-[#DFDFD8] bg-white transition-colors duration-200 hover:border-[#0B0D11]/35 hover:shadow-md sm:grid-cols-[172px_1fr]">
+                              <Link
+                                href={`/discover/${event.id}`}
+                                className="relative block aspect-16/10 overflow-hidden bg-[#F1F1EE] sm:aspect-auto sm:h-full"
+                              >
+                                <EventCoverImage
+                                  src={event.coverImageUrl}
+                                  category={event.category}
+                                  seedKey={event.id}
+                                  alt={event.title}
+                                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+                                />
+                                <div
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0B0D11]/55 via-transparent to-transparent"
+                                />
+                                <span className="absolute bottom-2.5 left-3 font-mono text-[11px] font-semibold text-white/95 tabular-nums">
+                                  {formatAvailability(event)}
+                                </span>
+                              </Link>
+
+                              <div className="flex flex-col justify-between p-5">
+                                <div>
+                                  <p className="truncate text-xs font-medium text-[#575B66]">
+                                    <span className="font-semibold text-[#E24A22]">
+                                      {event.category ?? "Event"}
+                                    </span>
+                                    <span aria-hidden="true"> · </span>
+                                    <span className="tabular-nums">{schedule}</span>
+                                  </p>
+                                  <h3 className="mt-2 line-clamp-2 font-display text-lg font-bold leading-snug tracking-tight text-[#0B0D11]">
+                                    <Link
+                                      href={`/discover/${event.id}`}
+                                      className="transition-colors group-hover:text-[#E24A22]"
+                                    >
+                                      {event.title}
+                                    </Link>
+                                  </h3>
+                                  <p className="mt-1.5 flex items-center gap-1.5 truncate text-xs text-[#575B66]">
+                                    <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">{formatVenueSummary(event)}</span>
+                                  </p>
+                                </div>
+
+                                <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E4E4DE] pt-3">
+                                  <span className="font-mono text-sm font-bold text-[#0B0D11] tabular-nums">
+                                    {price}
+                                  </span>
+                                  <Link
+                                    href={`/discover/${event.id}`}
+                                    aria-label={`View ${event.title}`}
+                                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DFDFD8] bg-[#F8F8F6] text-[#0B0D11] transition-colors group-hover:border-[#0B0D11] group-hover:bg-[#0B0D11] group-hover:text-white"
+                                  >
+                                    <ArrowUpRight
+                                      className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                                      aria-hidden="true"
+                                    />
+                                  </Link>
+                                </div>
+                              </div>
+                            </MotionCardLift>
+                          </MotionStaggerItem>
+                        );
+                      })
+                    ) : (
+                      <div className="flex h-full flex-col justify-between rounded-2xl border border-[#DFDFD8] bg-white p-7">
+                        <div>
+                          <p className="font-mono text-xs text-[#E24A22]">Curated Directory</p>
+                          <h3 className="mt-2 font-display text-2xl font-bold text-[#0B0D11]">
+                            Discover events by discipline, venue, or date
+                          </h3>
+                          <p className="mt-3 text-base leading-relaxed text-[#575B66]">
+                            Browse open registrations and verified regional hubs across conferences, music nights, and design showcases.
+                          </p>
                         </div>
-                      )}
-                    </div>
-                  </div>
+                        <Link
+                          href="/discover"
+                          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl border border-[#DCDCD5] px-5 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]"
+                        >
+                          Browse all events
+                        </Link>
+                      </div>
+                    )}
+                  </MotionStaggerGrid>
                 </div>
-              </MotionReveal>
+              </div>
             ) : (
               <MotionReveal>
                 <div className="mb-16 overflow-hidden rounded-2xl border border-[#DFDFD8] bg-white">
-                  <div className="grid lg:grid-cols-[1.05fr_0.95fr]">
-                    <div className="flex flex-col justify-between p-7 sm:p-10">
+                  <div className="grid lg:grid-cols-[1.08fr_0.92fr]">
+                    <div className="flex flex-col justify-between p-8 sm:p-10">
                       <div>
-                        <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
+                        <p className="font-mono text-xs font-semibold tracking-wider text-[#E24A22]">
                           Live Directory
                         </p>
                         <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11]">
@@ -562,17 +621,20 @@ export default async function HomePage() {
                           No public events are currently listed in this workspace database. Launch your organizer hub to configure ticket tiers, regional checkouts, and venue gates, or open the discovery directory.
                         </p>
                       </div>
-                      <div className="mt-7 flex flex-wrap items-center gap-3">
+                      <div className="mt-8 flex flex-wrap items-center gap-3.5">
                         <Link
                           href="/register"
-                          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-[#0B0D11] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#E24A22]"
+                          className="group inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-[#0B0D11] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#E24A22]"
                         >
                           Publish an event
-                          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                          <ArrowUpRight
+                            className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                            aria-hidden="true"
+                          />
                         </Link>
                         <Link
                           href="/discover"
-                          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-[#DCDCD5] px-5 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]"
+                          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-[#DCDCD5] px-6 text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]"
                         >
                           Open discovery
                         </Link>
@@ -603,12 +665,12 @@ export default async function HomePage() {
           {/* 4. ASYMMETRIC PHOTOGRAPHIC CATEGORY SHOWCASE */}
           <section
             id="categories"
-            className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:py-24"
+            className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:py-28"
           >
             <MotionReveal>
               <div className="flex flex-col justify-between gap-4 border-b border-[#E4E4DE] pb-6 sm:flex-row sm:items-end">
                 <div>
-                  <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
+                  <p className="font-mono text-xs font-semibold tracking-wider text-[#E24A22]">
                     Disciplines
                   </p>
                   <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
@@ -621,12 +683,12 @@ export default async function HomePage() {
               </div>
             </MotionReveal>
 
-            <div className="mt-8">
+            <div className="mt-9">
               <LandingCategoryShowcase categoryCounts={overview.categoryCounts} />
             </div>
           </section>
 
-          {/* 5. ORGANIZER CAPABILITIES SHOWCASE (TICKETING, PAYMENTS, QR CHECK-IN, ANALYTICS) */}
+          {/* 5. ORGANIZER CAPABILITIES & SYNCHRONIZED OPERATIONS SHOWCASE */}
           <section
             id="organizers"
             className="bg-[#0B0D11] py-20 text-[#F8F8F6] lg:py-28"
@@ -635,10 +697,10 @@ export default async function HomePage() {
               <MotionReveal>
                 <div className="grid gap-8 border-b border-white/12 pb-12 lg:grid-cols-[1.12fr_0.88fr] lg:items-end">
                   <div>
-                    <p className="font-mono text-xs tracking-wider text-[#FF8F66]">
+                    <p className="font-mono text-xs font-semibold tracking-wider text-[#FF8F66]">
                       Built for Organizers
                     </p>
-                    <h2 className="mt-3 max-w-2xl text-balance font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[2.75rem] lg:leading-[1.08]">
+                    <h2 className="mt-3 max-w-2xl text-balance font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[2.85rem] lg:leading-[1.07]">
                       Ticketing, multi-provider payments, QR gates, and live analytics in one place.
                     </h2>
                   </div>
@@ -647,16 +709,16 @@ export default async function HomePage() {
                     <p className="max-w-md text-base leading-relaxed text-white/75">
                       Publish multi-tier capacities, accept Chapa, Telebirr, CBE Birr, or SantimPay, scan guests offline at venue doors, and reconcile payouts automatically.
                     </p>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3.5">
                       <Link
                         href="/register"
-                        className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[#E24A22] px-6 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8F66]"
+                        className="inline-flex min-h-12 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[#E24A22] px-6 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8F66]"
                       >
                         Start organizing
                       </Link>
                       <Link
                         href="/discover"
-                        className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-white/22 px-6 text-sm font-semibold text-white transition-colors duration-150 hover:bg-white/10"
+                        className="inline-flex min-h-12 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-white/22 px-6 text-sm font-semibold text-white transition-colors duration-150 hover:bg-white/10"
                       >
                         Browse live catalog
                       </Link>
@@ -665,78 +727,53 @@ export default async function HomePage() {
                 </div>
               </MotionReveal>
 
-              <MotionStaggerGrid className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {organizerCapabilities.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <MotionStaggerItem key={item.index}>
-                      <div className="group flex h-full flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.04] p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#E24A22]/55 hover:bg-white/[0.07]">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-xs font-semibold text-[#FF8F66] tabular-nums">
-                            {item.index}.
-                          </span>
-                          <Icon
-                            className="h-5 w-5 text-white/80 transition-colors group-hover:text-[#FF8F66]"
-                            aria-hidden="true"
-                          />
-                        </div>
-                        <div className="mt-6">
-                          <h3 className="font-display text-lg font-bold text-white">
-                            {item.title}
-                          </h3>
-                          <p className="mt-2 text-sm leading-relaxed text-white/70">
-                            {item.detail}
-                          </p>
-                        </div>
-                      </div>
-                    </MotionStaggerItem>
-                  );
-                })}
-              </MotionStaggerGrid>
-
-              <div className="mt-12">
+              <MotionReveal delay={0.08} className="mt-10">
                 <OperationsInteractiveShowcase />
-              </div>
+              </MotionReveal>
             </div>
           </section>
 
-          {/* 6. STRONG FINAL CONVERSION CTA */}
-          <section className="bg-[#F8F8F6] py-20 lg:py-24">
+          {/* 6. STRONG ARCHITECTURAL FINAL CONVERSION CTA */}
+          <section className="bg-[#F8F8F6] py-20 lg:py-28">
             <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
               <MotionReveal>
-                <div className="flex flex-col justify-between gap-10 rounded-2xl border border-[#DCDCD5] bg-white p-8 shadow-sm sm:p-12 lg:flex-row lg:items-center lg:p-14">
-                  <div className="max-w-2xl">
-                    <p className="font-mono text-xs font-semibold tracking-wider text-[#E24A22]">
-                      Start with Dinkinesh
-                    </p>
-                    <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
-                      Ready to publish your next event or reserve upcoming passes?
-                    </h2>
-                    <p className="mt-4 text-base leading-relaxed text-[#575B66] tabular-nums">
-                      {overview.organizationCount} verified organizer hubs{" "}
-                      <span aria-hidden="true">·</span> {overview.regionCount} active regions{" "}
-                      <span aria-hidden="true">·</span>{" "}
-                      {overview.ticketCount.toLocaleString("en-US")}+ issued passes
-                    </p>
-                  </div>
+                <div className="relative overflow-hidden rounded-3xl border border-[#1E2330] bg-[#11141B] p-8 text-white shadow-xl sm:p-12 lg:p-16">
+                  <CtaArchitecturalBackdrop />
 
-                  <div className="flex flex-wrap items-center gap-3.5">
-                    <Link
-                      href="/register"
-                      className="group inline-flex min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0B0D11] px-7 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#E24A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
-                    >
-                      Create organizer account
-                      <ArrowRight
-                        className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                    <Link
-                      href="/discover"
-                      className="inline-flex min-h-12 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-[#DCDCD5] bg-[#F8F8F6] px-6 text-sm font-semibold text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] hover:bg-white"
-                    >
-                      Explore directory
-                    </Link>
+                  <div className="relative z-10 flex flex-col justify-between gap-10 lg:flex-row lg:items-center">
+                    <div className="max-w-2xl">
+                      <p className="font-mono text-xs font-semibold tracking-wider text-[#FF8F66]">
+                        Start with Dinkinesh
+                      </p>
+                      <h2 className="mt-3 text-balance font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-[2.75rem]">
+                        Ready to publish your next event or reserve upcoming passes?
+                      </h2>
+                      <p className="mt-4 text-base leading-relaxed text-white/72 tabular-nums">
+                        {overview.organizationCount} verified organizer hubs{" "}
+                        <span aria-hidden="true">·</span> {overview.regionCount} active regions{" "}
+                        <span aria-hidden="true">·</span>{" "}
+                        {overview.ticketCount.toLocaleString("en-US")}+ issued passes
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4">
+                      <Link
+                        href="/register"
+                        className="group inline-flex min-h-13 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#E24A22] px-7 text-sm font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8F66]"
+                      >
+                        Create organizer account
+                        <ArrowRight
+                          className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                      <Link
+                        href="/discover"
+                        className="inline-flex min-h-13 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-white/25 bg-white/6 px-6 text-sm font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-white/55 hover:bg-white/14"
+                      >
+                        Explore directory
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </MotionReveal>
