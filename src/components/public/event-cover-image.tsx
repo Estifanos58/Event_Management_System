@@ -1,25 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { resolveEventFallbackImage } from "@/lib/event-cover";
 
-const CATEGORY_FALLBACK_IMAGE: Record<string, string> = {
-  tech: "/images/tech-summit.jpg",
-  music: "/images/music-stage.jpg",
-  design: "/images/design-expo.jpg",
-  arts: "/images/design-expo.jpg",
-  business: "/images/business-forum.jpg",
-  health: "/images/hero-gathering.jpg",
-  sports: "/images/hero-gathering.jpg",
-};
-
-export function resolveEventFallbackImage(category?: string | null): string {
-  const key = category?.trim().toLowerCase() ?? "";
-  return CATEGORY_FALLBACK_IMAGE[key] ?? "/images/hero-gathering.jpg";
-}
+export { resolveEventFallbackImage } from "@/lib/event-cover";
 
 type EventCoverImageProps = {
   src?: string | null;
   category?: string | null;
+  seedKey?: string | number | null;
   alt: string;
   className?: string;
 };
@@ -27,13 +16,18 @@ type EventCoverImageProps = {
 export function EventCoverImage({
   src,
   category,
+  seedKey,
   alt,
   className = "h-full w-full object-cover",
 }: EventCoverImageProps) {
-  const fallbackUrl = resolveEventFallbackImage(category);
+  const fallbackUrl = resolveEventFallbackImage(category, seedKey);
   const initialSrc = src && !src.includes("images.unsplash.com") ? src : fallbackUrl;
-  const [currentSrc, setCurrentSrc] = useState(initialSrc);
-  const [svgFallback, setSvgFallback] = useState(false);
+
+  const [fallbackForSrc, setFallbackForSrc] = useState<string | null>(null);
+  const [svgForSrc, setSvgForSrc] = useState<string | null>(null);
+
+  const svgFallback = svgForSrc === initialSrc;
+  const currentSrc = fallbackForSrc === initialSrc ? fallbackUrl : initialSrc;
 
   if (svgFallback) {
     return (
@@ -64,10 +58,10 @@ export function EventCoverImage({
       referrerPolicy="no-referrer"
       onError={() => {
         if (currentSrc !== fallbackUrl) {
-          setCurrentSrc(fallbackUrl);
+          setFallbackForSrc(initialSrc);
           return;
         }
-        setSvgFallback(true);
+        setSvgForSrc(initialSrc);
       }}
       className={className}
     />

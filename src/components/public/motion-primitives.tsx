@@ -8,15 +8,11 @@ import {
   motion,
   MotionConfig,
   useInView,
-  useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
-  useTransform,
 } from "motion/react";
 import { ArrowRight, ArrowUpRight, CheckCircle2 } from "lucide-react";
-import heroEventBannerImg from "@/assets/images/hero_event_banner_1796297048480.jpg";
-import { EventCoverImage } from "@/components/public/event-cover-image";
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -50,11 +46,13 @@ export function HeroTextReveal({
   className?: string;
   delay?: number;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <motion.div
-      initial={{ y: 14 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.5, delay, ease: EASE_OUT_EXPO }}
+      initial={prefersReducedMotion ? undefined : { opacity: 0.01, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.56, delay, ease: EASE_OUT_EXPO }}
       className={className}
     >
       {children}
@@ -66,19 +64,21 @@ export function MotionReveal({
   children,
   className,
   delay = 0,
-  yOffset = 16,
+  yOffset = 20,
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
   yOffset?: number;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <motion.div
-      initial={{ y: yOffset }}
-      whileInView={{ y: 0 }}
+      initial={prefersReducedMotion ? undefined : { y: yOffset, opacity: 0.92 }}
+      whileInView={{ y: 0, opacity: 1 }}
       viewport={{ once: true, amount: "some" }}
-      transition={{ duration: 0.48, delay, ease: EASE_OUT_EXPO }}
+      transition={{ duration: 0.52, delay, ease: EASE_OUT_EXPO }}
       className={className}
     >
       {children}
@@ -89,7 +89,7 @@ export function MotionReveal({
 export function MotionStaggerGrid({
   children,
   className,
-  staggerDelay = 0.055,
+  staggerDelay = 0.07,
 }: {
   children: ReactNode;
   className?: string;
@@ -122,19 +122,26 @@ export function MotionStaggerItem({
   children: ReactNode;
   className?: string;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <motion.div
-      variants={{
-        hidden: { y: 16, scale: 0.99 },
-        visible: {
-          y: 0,
-          scale: 1,
-          transition: {
-            duration: 0.44,
-            ease: EASE_OUT_EXPO,
-          },
-        },
-      }}
+      variants={
+        prefersReducedMotion
+          ? undefined
+          : {
+              hidden: { y: 18, scale: 0.985, opacity: 0.92 },
+              visible: {
+                y: 0,
+                scale: 1,
+                opacity: 1,
+                transition: {
+                  duration: 0.46,
+                  ease: EASE_OUT_EXPO,
+                },
+              },
+            }
+      }
       className={className}
     >
       {children}
@@ -149,10 +156,12 @@ export function MotionCardLift({
   children: ReactNode;
   className?: string;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <motion.article
-      whileHover={{ y: -4 }}
-      transition={{ type: "spring", stiffness: 360, damping: 28 }}
+      whileHover={prefersReducedMotion ? undefined : { y: -5 }}
+      transition={{ type: "spring", stiffness: 340, damping: 26 }}
       className={className}
     >
       {children}
@@ -177,9 +186,9 @@ export function MotionMetricCounter({
       return;
     }
 
-    const startValue = Math.max(0, Math.floor(value * 0.25));
+    const startValue = Math.max(0, Math.floor(value * 0.2));
     const controls = animate(startValue, value, {
-      duration: 0.9,
+      duration: 0.95,
       ease: EASE_OUT_EXPO,
       onUpdate: (latest) => {
         setAnimatedValue(Math.round(latest));
@@ -199,246 +208,56 @@ export function MotionMetricCounter({
   );
 }
 
-export type HeroSpotlightItem = {
-  id: string;
-  title: string;
-  category: string | null;
-  region: string;
-  venueLabel: string;
-  schedule: string;
-  priceLabel: string;
-  coverImageUrl: string | null;
+export type PublicDesktopNavItem = {
   href: string;
+  label: string;
+  active: boolean;
 };
 
-export function HeroKineticStage({
-  liveCount,
-  regionCount,
-  featuredTitle,
-  featuredRegion,
-  featuredSchedule,
-  featuredHref,
-  featuredItems = [],
-}: {
-  liveCount: number;
-  regionCount: number;
-  featuredTitle: string;
-  featuredRegion: string;
-  featuredSchedule: string;
-  featuredHref: string;
-  featuredItems?: HeroSpotlightItem[];
-}) {
+export function PublicDesktopNav({ items }: { items: PublicDesktopNavItem[] }) {
   const prefersReducedMotion = useReducedMotion();
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const { scrollYProgress } = useScroll({
-    target: stageRef,
-    offset: ["start start", "end start"],
-  });
-  const scrollImageY = useTransform(scrollYProgress, [0, 1], [0, 32]);
-  const scrollImageScale = useTransform(scrollYProgress, [0, 1], [1.04, 1.11]);
-
-  const pointerX = useMotionValue(0);
-  const pointerY = useMotionValue(0);
-  const springX = useSpring(pointerX, { stiffness: 130, damping: 24 });
-  const springY = useSpring(pointerY, { stiffness: 130, damping: 24 });
-
-  const imageX = useTransform(springX, [-0.5, 0.5], [-10, 10]);
-  const imageY = useTransform(springY, [-0.5, 0.5], [-8, 8]);
-  const vectorX = useTransform(springX, [-0.5, 0.5], [16, -16]);
-  const vectorY = useTransform(springY, [-0.5, 0.5], [12, -12]);
-
-  const spotlights: HeroSpotlightItem[] =
-    featuredItems.length > 0
-      ? featuredItems.slice(0, 3).map((item, idx) => ({
-          ...item,
-          coverImageUrl: idx === 0 ? heroEventBannerImg.src : item.coverImageUrl ?? heroEventBannerImg.src,
-        }))
-      : [
-          {
-            id: "default-spotlight",
-            title: featuredTitle,
-            category: "Featured",
-            region: featuredRegion,
-            venueLabel: featuredRegion,
-            schedule: featuredSchedule,
-            priceLabel: "Open registration",
-            coverImageUrl: heroEventBannerImg.src,
-            href: featuredHref,
-          },
-        ];
-
-  const [spotlightIndex, setSpotlightIndex] = useState(0);
-  const safeIndex = Math.min(spotlightIndex, spotlights.length - 1);
-  const activeSpotlight = spotlights[safeIndex] ?? spotlights[0];
-  const stageImageSrc = activeSpotlight.coverImageUrl ?? heroEventBannerImg.src;
+  const [hoveredHref, setHoveredHref] = useState<string | null>(null);
 
   return (
-    <motion.div
-      ref={stageRef}
-      initial={{ y: 14, scale: 0.99 }}
-      animate={{ y: 0, scale: 1 }}
-      transition={{ duration: 0.58, delay: 0.06, ease: EASE_OUT_EXPO }}
-      onMouseMove={(event) => {
-        if (prefersReducedMotion) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        pointerX.set((event.clientX - rect.left) / rect.width - 0.5);
-        pointerY.set((event.clientY - rect.top) / rect.height - 0.5);
-      }}
-      onMouseLeave={() => {
-        pointerX.set(0);
-        pointerY.set(0);
-      }}
-      className="group relative flex h-full min-h-[430px] flex-col justify-between overflow-hidden rounded-2xl border border-[#0B0D11]/14 bg-[#0B0D11] shadow-md lg:min-h-[480px]"
+    <nav
+      aria-label="Primary navigation"
+      onMouseLeave={() => setHoveredHref(null)}
+      className="hidden items-center gap-7 md:flex"
     >
-      <motion.div
-        style={{ x: imageX, y: scrollImageY, scale: scrollImageScale }}
-        className="absolute inset-0"
-      >
-        <motion.div style={{ y: imageY }} className="h-full w-full">
-          <EventCoverImage
-            key={stageImageSrc}
-            src={stageImageSrc}
-            category={activeSpotlight.category}
-            alt={activeSpotlight.title}
-            className="h-full w-full object-cover transition-transform duration-700 ease-out"
-          />
-        </motion.div>
-        <div className="absolute inset-0 bg-linear-to-t from-[#0B0D11] via-[#0B0D11]/55 to-[#0B0D11]/25" />
-      </motion.div>
-
-      <motion.svg
-        aria-hidden="true"
-        viewBox="0 0 640 460"
-        fill="none"
-        style={{ x: vectorX, y: vectorY }}
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-60"
-      >
-        <motion.circle
-          cx="504"
-          cy="112"
-          r="88"
-          stroke="#F8F8F6"
-          strokeOpacity="0.26"
-          strokeWidth="1"
-          strokeDasharray="6 8"
-          animate={prefersReducedMotion ? undefined : { rotate: 360 }}
-          transition={{ duration: 48, ease: "linear", repeat: Infinity }}
-          style={{ originX: "504px", originY: "112px" }}
-        />
-        <motion.circle
-          cx="504"
-          cy="112"
-          r="134"
-          stroke="#E24A22"
-          strokeOpacity="0.56"
-          strokeWidth="1.25"
-          strokeDasharray="14 22"
-          animate={prefersReducedMotion ? undefined : { rotate: -360 }}
-          transition={{ duration: 64, ease: "linear", repeat: Infinity }}
-          style={{ originX: "504px", originY: "112px" }}
-        />
-        <line
-          x1="44"
-          y1="72"
-          x2="260"
-          y2="72"
-          stroke="#F8F8F6"
-          strokeOpacity="0.28"
-          strokeWidth="1"
-        />
-        <circle cx="504" cy="112" r="3" fill="#E24A22" />
-      </motion.svg>
-
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 p-6 text-xs font-medium text-[#F8F8F6]/90">
-        <div>
-          <span className="font-mono text-[11px] tracking-wider text-white/80">
-            Featured Program
-          </span>
-          <span className="ml-3 font-mono tabular-nums text-white/65">
-            {liveCount} live · {regionCount} hubs
-          </span>
-        </div>
-
-        {spotlights.length > 1 ? (
-          <div
-            role="tablist"
-            aria-label="Hero spotlight selector"
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B0D11]/65 p-1 backdrop-blur-sm"
+      {items.map((item) => {
+        const showUnderline = hoveredHref ? hoveredHref === item.href : item.active;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onMouseEnter={() => setHoveredHref(item.href)}
+            onFocus={() => setHoveredHref(item.href)}
+            onBlur={() => setHoveredHref(null)}
+            className={`relative shrink-0 whitespace-nowrap py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
+              item.active || hoveredHref === item.href
+                ? "text-[#0B0D11]"
+                : "text-[#575B66] hover:text-[#0B0D11]"
+            }`}
           >
-            {spotlights.map((item, idx) => {
-              const selected = idx === safeIndex;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-label={`Spotlight ${idx + 1}: ${item.title}`}
-                  onClick={() => setSpotlightIndex(idx)}
-                  className={`relative h-7 rounded-md px-2.5 font-mono text-[11px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
-                    selected ? "text-[#0B0D11]" : "text-white/75 hover:text-white"
-                  }`}
-                >
-                  {selected ? (
-                    <motion.span
-                      layoutId="hero-stage-tab"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-md bg-white"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  <span className="relative z-10 font-semibold">
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="relative z-10 border-t border-white/15 bg-[#0B0D11]/82 p-6 backdrop-blur-md">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={activeSpotlight.id}
-            initial={prefersReducedMotion ? undefined : { opacity: 0, y: 8 }}
-            animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <p className="font-mono text-[11px] tracking-wider text-[#FF8F66]">
-                {activeSpotlight.category ?? "Event"} · {activeSpotlight.region}
-              </p>
-              <span className="font-mono text-xs font-semibold text-white/90 tabular-nums">
-                {activeSpotlight.priceLabel}
-              </span>
-            </div>
-
-            <div className="mt-2.5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0">
-                <h2 className="line-clamp-2 font-display text-xl font-bold leading-snug text-white">
-                  {activeSpotlight.title}
-                </h2>
-                <p className="mt-1.5 text-xs text-white/75 tabular-nums">
-                  {activeSpotlight.schedule} · {activeSpotlight.venueLabel}
-                </p>
-              </div>
-              <Link
-                href={activeSpotlight.href}
-                className="group/btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#F8F8F6] px-4 text-xs font-semibold text-[#0B0D11] transition-colors duration-150 hover:bg-[#E24A22] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
-              >
-                Inspect event
-                <ArrowUpRight
-                  className="h-3.5 w-3.5 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5"
-                  aria-hidden="true"
-                />
-              </Link>
-            </div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </motion.div>
+            <span>{item.label}</span>
+            {showUnderline ? (
+              <motion.span
+                layoutId="public-header-underline"
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 420, damping: 32 }
+                }
+                aria-hidden="true"
+                className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full ${
+                  item.active ? "bg-[#E24A22]" : "bg-[#0B0D11]/55"
+                }`}
+              />
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -560,36 +379,36 @@ function OperationsDiagram({ phaseId }: { phaseId: (typeof OPERATIONS_PHASES)[nu
 
   if (phaseId === "holds") {
     return (
-      <svg viewBox="0 0 460 176" fill="none" className="h-44 w-full" aria-hidden="true">
-        <rect x="20" y="38" width="116" height="98" rx="12" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.02)" />
+      <svg viewBox="0 0 460 190" fill="none" className="h-48 w-full sm:h-52" aria-hidden="true">
+        <rect x="20" y="42" width="116" height="104" rx="14" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.03)" />
         <motion.rect
           x="172"
-          y="24"
+          y="26"
           width="116"
-          height="126"
-          rx="12"
+          height="136"
+          rx="14"
           stroke="#E24A22"
-          strokeWidth="1.5"
-          fill="rgba(226,74,34,0.12)"
-          initial={prefersReducedMotion ? undefined : { scale: 0.96 }}
+          strokeWidth="1.6"
+          fill="rgba(226,74,34,0.14)"
+          initial={prefersReducedMotion ? undefined : { scale: 0.95 }}
           animate={{ scale: 1 }}
-          transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+          transition={{ duration: 0.38, ease: EASE_OUT_EXPO }}
         />
-        <rect x="324" y="38" width="116" height="98" rx="12" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.02)" />
+        <rect x="324" y="42" width="116" height="104" rx="14" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.03)" />
 
         <motion.path
-          d="M136 87H172"
+          d="M136 94H172"
           stroke="#FF8F66"
-          strokeWidth="1.75"
+          strokeWidth="1.85"
           strokeDasharray="4 4"
           initial={prefersReducedMotion ? undefined : { pathLength: 0 }}
           animate={{ pathLength: 1 }}
           transition={{ duration: 0.45 }}
         />
         <motion.path
-          d="M288 87H324"
+          d="M288 94H324"
           stroke="#FF8F66"
-          strokeWidth="1.75"
+          strokeWidth="1.85"
           strokeDasharray="4 4"
           initial={prefersReducedMotion ? undefined : { pathLength: 0 }}
           animate={{ pathLength: 1 }}
@@ -597,115 +416,115 @@ function OperationsDiagram({ phaseId }: { phaseId: (typeof OPERATIONS_PHASES)[nu
         />
         <motion.circle
           cx="154"
-          cy="87"
-          r="3.5"
+          cy="94"
+          r="4"
           fill="#FF8F66"
           animate={prefersReducedMotion ? undefined : { x: [-12, 12, -12] }}
-          transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
         />
-        <text x="78" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontFamily="monospace">Select Tier</text>
-        <text x="78" y="100" textAnchor="middle" fill="rgba(255,255,255,0.52)" fontSize="10" fontFamily="monospace">Capacity Check</text>
-        <text x="230" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontFamily="monospace">Seat Lock</text>
-        <text x="230" y="96" textAnchor="middle" fill="#FF8F66" fontSize="10" fontFamily="monospace">10:00 TTL</text>
-        <text x="230" y="114" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="9" fontFamily="monospace">Active Hold</text>
-        <text x="382" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontFamily="monospace">Confirm</text>
-        <text x="382" y="100" textAnchor="middle" fill="rgba(255,255,255,0.52)" fontSize="10" fontFamily="monospace">Issue Pass</text>
+        <text x="78" y="86" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontFamily="monospace">Select Tier</text>
+        <text x="78" y="106" textAnchor="middle" fill="rgba(255,255,255,0.56)" fontSize="10" fontFamily="monospace">Capacity Check</text>
+        <text x="230" y="82" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontFamily="monospace">Seat Lock</text>
+        <text x="230" y="102" textAnchor="middle" fill="#FF8F66" fontSize="10.5" fontFamily="monospace">10:00 TTL</text>
+        <text x="230" y="122" textAnchor="middle" fill="rgba(255,255,255,0.6)" fontSize="9.5" fontFamily="monospace">Active Hold</text>
+        <text x="382" y="86" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontFamily="monospace">Confirm</text>
+        <text x="382" y="106" textAnchor="middle" fill="rgba(255,255,255,0.56)" fontSize="10" fontFamily="monospace">Issue Pass</text>
       </svg>
     );
   }
 
   if (phaseId === "payments") {
     return (
-      <svg viewBox="0 0 460 176" fill="none" className="h-44 w-full" aria-hidden="true">
-        <rect x="20" y="34" width="128" height="108" rx="12" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.02)" />
-        <rect x="182" y="34" width="128" height="108" rx="12" stroke="#E24A22" strokeWidth="1.5" fill="rgba(226,74,34,0.1)" />
-        <rect x="344" y="34" width="96" height="108" rx="12" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.02)" />
-        <path d="M148 88H182" stroke="#FF8F66" strokeWidth="1.75" />
-        <path d="M310 88H344" stroke="#FF8F66" strokeWidth="1.75" />
+      <svg viewBox="0 0 460 190" fill="none" className="h-48 w-full sm:h-52" aria-hidden="true">
+        <rect x="20" y="38" width="128" height="114" rx="14" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.03)" />
+        <rect x="182" y="38" width="128" height="114" rx="14" stroke="#E24A22" strokeWidth="1.6" fill="rgba(226,74,34,0.12)" />
+        <rect x="344" y="38" width="96" height="114" rx="14" stroke="rgba(255,255,255,0.18)" fill="rgba(255,255,255,0.03)" />
+        <path d="M148 95H182" stroke="#FF8F66" strokeWidth="1.85" />
+        <path d="M310 95H344" stroke="#FF8F66" strokeWidth="1.85" />
         <motion.rect
           x="198"
-          y="108"
+          y="114"
           width="96"
-          height="14"
-          rx="4"
-          fill="rgba(226,74,34,0.28)"
+          height="16"
+          rx="5"
+          fill="rgba(226,74,34,0.32)"
           initial={prefersReducedMotion ? undefined : { scaleX: 0.2 }}
           animate={{ scaleX: 1 }}
-          transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
+          transition={{ duration: 0.52, ease: EASE_OUT_EXPO }}
           style={{ originX: "198px" }}
         />
-        <text x="84" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">Checkout Key</text>
-        <text x="84" y="96" textAnchor="middle" fill="rgba(255,255,255,0.5)" fontSize="10" fontFamily="monospace">1 Active Attempt</text>
-        <text x="246" y="70" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">HMAC Webhook</text>
-        <text x="246" y="90" textAnchor="middle" fill="#FF8F66" fontSize="10" fontFamily="monospace">Verified Signature</text>
-        <text x="246" y="118" textAnchor="middle" fill="#FFFFFF" fontSize="9" fontFamily="monospace">Guarded Refund</text>
-        <text x="392" y="82" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">Captured</text>
-        <text x="392" y="101" textAnchor="middle" fill="rgba(255,255,255,0.5)" fontSize="10" fontFamily="monospace">Immutable</text>
+        <text x="84" y="82" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontFamily="monospace">Checkout Key</text>
+        <text x="84" y="102" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="10" fontFamily="monospace">1 Active Attempt</text>
+        <text x="246" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontFamily="monospace">HMAC Webhook</text>
+        <text x="246" y="96" textAnchor="middle" fill="#FF8F66" fontSize="10" fontFamily="monospace">Verified Signature</text>
+        <text x="246" y="125" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontFamily="monospace">Guarded Refund</text>
+        <text x="392" y="88" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontFamily="monospace">Captured</text>
+        <text x="392" y="108" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="10" fontFamily="monospace">Immutable</text>
       </svg>
     );
   }
 
   if (phaseId === "gates") {
     return (
-      <svg viewBox="0 0 460 176" fill="none" className="h-44 w-full" aria-hidden="true">
+      <svg viewBox="0 0 460 190" fill="none" className="h-48 w-full sm:h-52" aria-hidden="true">
         <motion.circle
           cx="114"
-          cy="88"
-          r="54"
+          cy="95"
+          r="58"
           stroke="rgba(255,255,255,0.22)"
           strokeDasharray="5 5"
           animate={prefersReducedMotion ? undefined : { rotate: 360 }}
           transition={{ duration: 30, ease: "linear", repeat: Infinity }}
-          style={{ originX: "114px", originY: "88px" }}
+          style={{ originX: "114px", originY: "95px" }}
         />
         <circle
           cx="114"
-          cy="88"
-          r="30"
+          cy="95"
+          r="33"
           stroke="#E24A22"
-          strokeWidth="1.5"
-          fill="rgba(226,74,34,0.14)"
+          strokeWidth="1.6"
+          fill="rgba(226,74,34,0.16)"
         />
         <motion.path
-          d="M168 88H254"
+          d="M172 95H254"
           stroke="#FF8F66"
-          strokeWidth="1.75"
+          strokeWidth="1.85"
           initial={prefersReducedMotion ? undefined : { pathLength: 0 }}
           animate={{ pathLength: 1 }}
           transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
         />
-        <rect x="254" y="34" width="182" height="108" rx="12" stroke="rgba(255,255,255,0.22)" fill="rgba(255,255,255,0.02)" />
-        <line x1="278" y1="74" x2="408" y2="74" stroke="rgba(255,255,255,0.35)" strokeWidth="2.5" strokeLinecap="round" />
-        <line x1="278" y1="94" x2="384" y2="94" stroke="#E24A22" strokeWidth="2.5" strokeLinecap="round" />
-        <line x1="278" y1="114" x2="354" y2="114" stroke="rgba(255,255,255,0.25)" strokeWidth="2.5" strokeLinecap="round" />
-        <text x="114" y="92" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontFamily="monospace">Signed QR</text>
-        <text x="345" y="54" textAnchor="middle" fill="rgba(255,255,255,0.78)" fontSize="10" fontFamily="monospace">Gate &amp; Offline Sync</text>
+        <rect x="254" y="38" width="182" height="114" rx="14" stroke="rgba(255,255,255,0.22)" fill="rgba(255,255,255,0.03)" />
+        <line x1="278" y1="80" x2="408" y2="80" stroke="rgba(255,255,255,0.38)" strokeWidth="2.5" strokeLinecap="round" />
+        <line x1="278" y1="101" x2="384" y2="101" stroke="#E24A22" strokeWidth="2.5" strokeLinecap="round" />
+        <line x1="278" y1="122" x2="354" y2="122" stroke="rgba(255,255,255,0.26)" strokeWidth="2.5" strokeLinecap="round" />
+        <text x="114" y="99" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontFamily="monospace">Signed QR</text>
+        <text x="345" y="59" textAnchor="middle" fill="rgba(255,255,255,0.82)" fontSize="10.5" fontFamily="monospace">Gate &amp; Offline Sync</text>
       </svg>
     );
   }
 
   return (
-    <svg viewBox="0 0 460 176" fill="none" className="h-44 w-full" aria-hidden="true">
+    <svg viewBox="0 0 460 190" fill="none" className="h-48 w-full sm:h-52" aria-hidden="true">
       <path
-        d="M32 132L122 98L212 108L310 52L426 36V144H32V132Z"
-        fill="rgba(226,74,34,0.14)"
+        d="M32 142L122 104L212 114L310 56L426 38V154H32V142Z"
+        fill="rgba(226,74,34,0.16)"
       />
       <motion.path
-        d="M32 132L122 98L212 108L310 52L426 36"
+        d="M32 142L122 104L212 114L310 56L426 38"
         stroke="#E24A22"
-        strokeWidth="2.2"
+        strokeWidth="2.4"
         strokeLinecap="round"
         strokeLinejoin="round"
         initial={prefersReducedMotion ? undefined : { pathLength: 0 }}
         animate={{ pathLength: 1 }}
-        transition={{ duration: 0.75, ease: EASE_OUT_EXPO }}
+        transition={{ duration: 0.78, ease: EASE_OUT_EXPO }}
       />
-      <line x1="32" y1="144" x2="426" y2="144" stroke="rgba(255,255,255,0.2)" />
-      <circle cx="122" cy="98" r="4" fill="#FFFFFF" />
-      <circle cx="212" cy="108" r="4" fill="#FFFFFF" />
-      <circle cx="310" cy="52" r="4" fill="#FFFFFF" />
-      <circle cx="426" cy="36" r="5" fill="#E24A22" />
-      <text x="32" y="28" fill="rgba(255,255,255,0.65)" fontSize="10" fontFamily="monospace">Gross Sales → Net Settlement</text>
+      <line x1="32" y1="154" x2="426" y2="154" stroke="rgba(255,255,255,0.22)" />
+      <circle cx="122" cy="104" r="4.5" fill="#FFFFFF" />
+      <circle cx="212" cy="114" r="4.5" fill="#FFFFFF" />
+      <circle cx="310" cy="56" r="4.5" fill="#FFFFFF" />
+      <circle cx="426" cy="38" r="5.5" fill="#E24A22" />
+      <text x="32" y="30" fill="rgba(255,255,255,0.72)" fontSize="10.5" fontFamily="monospace">Gross Sales → Net Settlement</text>
     </svg>
   );
 }
@@ -716,7 +535,7 @@ export function OperationsInteractiveShowcase() {
   const activePhase = OPERATIONS_PHASES.find((phase) => phase.id === activeId) ?? OPERATIONS_PHASES[0];
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[0.86fr_1.14fr] lg:items-stretch">
+    <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-stretch">
       <div
         className="flex flex-col divide-y divide-white/10 border-y border-white/10"
         role="tablist"
@@ -731,42 +550,42 @@ export function OperationsInteractiveShowcase() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveId(phase.id)}
-              className={`group relative flex flex-1 items-start gap-4 px-5 py-5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
+              className={`group relative flex min-h-14 flex-1 cursor-pointer items-start gap-4 px-5 py-6 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
                 isActive
-                  ? "bg-white/[0.06] text-white"
-                  : "text-white/65 hover:bg-white/[0.03] hover:text-white"
+                  ? "bg-white/[0.07] text-white"
+                  : "text-white/70 hover:bg-white/[0.03] hover:text-white"
               }`}
             >
               {isActive ? (
                 <motion.span
                   layoutId="ops-active-indicator"
                   transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                  className="absolute inset-x-0 top-0 h-[2px] bg-[#E24A22]"
+                  className="absolute inset-y-0 left-0 w-[3px] bg-[#E24A22]"
                   aria-hidden="true"
                 />
               ) : null}
               <span
-                className={`pt-0.5 font-mono text-xs tabular-nums ${
-                  isActive ? "text-[#FF8F66]" : "text-white/40"
+                className={`pt-0.5 font-mono text-sm tabular-nums ${
+                  isActive ? "text-[#FF8F66]" : "text-white/45"
                 }`}
               >
                 {phase.number}.
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-display text-base font-bold tracking-tight">
+                  <p className="font-display text-lg font-bold tracking-tight">
                     {phase.title}
                   </p>
                   <ArrowRight
                     className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
                       isActive
                         ? "translate-x-0 text-[#FF8F66]"
-                        : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-60"
+                        : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-65"
                     }`}
                     aria-hidden="true"
                   />
                 </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-white/65">
+                <p className="mt-1.5 text-sm leading-relaxed text-white/70">
                   {phase.summary}
                 </p>
               </div>
@@ -775,47 +594,50 @@ export function OperationsInteractiveShowcase() {
         })}
       </div>
 
-      <div className="relative overflow-hidden rounded-2xl border border-white/12 bg-[#12151D] p-6 sm:p-8">
+      <div className="relative overflow-hidden rounded-2xl border border-white/14 bg-[#12161F] p-6 sm:p-8 lg:p-9">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activePhase.id}
-            initial={prefersReducedMotion ? undefined : { opacity: 0, y: 10 }}
-            animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
+            initial={prefersReducedMotion ? undefined : { opacity: 0.01, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-            transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
-            className="flex h-full flex-col justify-between gap-6"
+            transition={{ duration: 0.26, ease: EASE_OUT_EXPO }}
+            className="flex h-full flex-col justify-between gap-7"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
               <div>
-                <p className="font-mono text-xs text-[#FF8F66] tabular-nums">
+                <p className="font-mono text-xs tracking-wider text-[#FF8F66] tabular-nums">
                   Stage {activePhase.number} · {activePhase.kicker}
                 </p>
-                <h3 className="mt-1 font-display text-xl font-bold text-white">
+                <h3 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white">
                   {activePhase.title}
                 </h3>
               </div>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-white/80 transition-colors hover:text-[#FF8F66]"
+                className="group/link inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/15 bg-white/5 px-3.5 text-xs font-semibold text-white transition-colors hover:border-[#E24A22] hover:bg-[#E24A22]"
               >
                 Open organizer tools
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowUpRight
+                  className="h-3.5 w-3.5 transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
+                  aria-hidden="true"
+                />
               </Link>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#0B0D11]/70 p-4 sm:p-5">
+            <div className="rounded-xl border border-white/10 bg-[#0B0D11]/80 p-4 sm:p-6">
               <OperationsDiagram phaseId={activePhase.id} />
             </div>
 
-            <div className="space-y-5">
-              <ul className="grid gap-2.5 sm:grid-cols-2">
+            <div className="space-y-6">
+              <ul className="grid gap-3 sm:grid-cols-2">
                 {activePhase.highlights.map((highlight) => (
                   <li
                     key={highlight}
-                    className="flex items-start gap-2 text-xs leading-relaxed text-white/80"
+                    className="flex items-start gap-2.5 text-sm leading-relaxed text-white/85"
                   >
                     <CheckCircle2
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E24A22]"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#E24A22]"
                       aria-hidden="true"
                     />
                     <span>{highlight}</span>
@@ -823,11 +645,11 @@ export function OperationsInteractiveShowcase() {
                 ))}
               </ul>
 
-              <div className="grid grid-cols-3 gap-4 border-t border-white/10 pt-5">
+              <div className="grid grid-cols-1 gap-4 border-t border-white/10 pt-5 sm:grid-cols-3">
                 {activePhase.metrics.map((metric) => (
-                  <div key={metric.label}>
-                    <p className="text-xs text-white/50">{metric.label}</p>
-                    <p className="mt-1 font-mono text-sm font-semibold text-white tabular-nums">
+                  <div key={metric.label} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                    <p className="text-xs text-white/55">{metric.label}</p>
+                    <p className="mt-1 font-mono text-sm font-semibold text-white tabular-nums sm:text-base">
                       {metric.value}
                     </p>
                   </div>

@@ -20,6 +20,7 @@ import {
 } from "@prisma/client";
 import { initPrismaClientForEnv } from "@/core/db/prisma";
 import { InMemoryRedis } from "@/core/redis/client";
+import { assignDistinctLandingCovers, resolveEventFallbackImage } from "@/lib/event-cover";
 import {
   assertWebhookReplayProtection,
   releaseWebhookReplayProtection,
@@ -667,4 +668,26 @@ test("Authorization & organization-level data isolation: cross-org organizers, s
     eventFindMock.mock.restore();
     bindingFindManyMock.mock.restore();
   }
+});
+
+test("Landing and discovery cover resolver avoids duplicate stock covers across cards while preserving custom uploads", () => {
+  assert.notEqual(resolveEventFallbackImage("Health"), resolveEventFallbackImage("Sports"));
+  assert.notEqual(resolveEventFallbackImage("Design"), resolveEventFallbackImage("Arts"));
+
+  const deduplicated = assignDistinctLandingCovers(
+    [
+      { id: "evt-1", category: "Tech", coverImageUrl: "/images/tech-summit.jpg", galleryImages: [] },
+      { id: "evt-2", category: "Tech", coverImageUrl: "/images/tech-summit.jpg", galleryImages: [] },
+      { id: "evt-3", category: "Tech", coverImageUrl: "/images/tech-summit.jpg", galleryImages: [] },
+      { id: "evt-4", category: "Health", coverImageUrl: "/images/hero-gathering.jpg", galleryImages: [] },
+      { id: "evt-5", category: "Sports", coverImageUrl: "/images/hero-gathering.jpg", galleryImages: [] },
+      { id: "evt-6", category: "Business", coverImageUrl: "https://cdn.example.com/custom-event.jpg", galleryImages: [] },
+    ],
+    ["/images/hero-banner.jpg"],
+  );
+
+  const urls = deduplicated.map((item) => item.coverImageUrl);
+  assert.equal(new Set(urls).size, urls.length, "All assigned covers should be unique");
+  assert.equal(urls.includes("/images/hero-banner.jpg"), false, "Reserved hero backdrop should stay unused");
+  assert.equal(deduplicated[5]?.coverImageUrl, "https://cdn.example.com/custom-event.jpg");
 });

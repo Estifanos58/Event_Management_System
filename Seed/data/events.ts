@@ -12,20 +12,26 @@ import type { SeedEventProfile, SeedOrganizationProfile } from "./types";
 
 export const eventImages = [
   "/images/tech-summit.jpg",
+  "/images/tech-workshop.jpg",
   "/images/music-stage.jpg",
+  "/images/music-acoustic.jpg",
   "/images/design-expo.jpg",
+  "/images/arts-gallery.jpg",
   "/images/business-forum.jpg",
+  "/images/health-wellness.jpg",
+  "/images/sports-marathon.jpg",
   "/images/hero-gathering.jpg",
+  "/images/hero-banner.jpg",
 ];
 
-const CATEGORY_COVER_MAP: Record<string, string> = {
-  Tech: "/images/tech-summit.jpg",
-  Music: "/images/music-stage.jpg",
-  Design: "/images/design-expo.jpg",
-  Arts: "/images/design-expo.jpg",
-  Business: "/images/business-forum.jpg",
-  Health: "/images/hero-gathering.jpg",
-  Sports: "/images/hero-gathering.jpg",
+const CATEGORY_COVER_POOL: Record<string, string[]> = {
+  Tech: ["/images/tech-summit.jpg", "/images/tech-workshop.jpg", "/images/hero-banner.jpg"],
+  Music: ["/images/music-stage.jpg", "/images/music-acoustic.jpg", "/images/hero-gathering.jpg"],
+  Design: ["/images/design-expo.jpg", "/images/arts-gallery.jpg"],
+  Arts: ["/images/arts-gallery.jpg", "/images/design-expo.jpg"],
+  Business: ["/images/business-forum.jpg", "/images/tech-workshop.jpg", "/images/hero-gathering.jpg"],
+  Health: ["/images/health-wellness.jpg", "/images/hero-gathering.jpg"],
+  Sports: ["/images/sports-marathon.jpg", "/images/hero-gathering.jpg"],
 };
 
 const REGION_TIMEZONES: Record<string, string> = {
@@ -730,8 +736,11 @@ export function buildEvents(input: {
         blueprint.durationHours,
       );
 
-      const coverImageUrl =
-        CATEGORY_COVER_MAP[blueprint.category] ?? pickCyclic(eventImages, absoluteIndex);
+      const categoryPool = CATEGORY_COVER_POOL[blueprint.category] ?? eventImages;
+      const coverImageUrl = pickCyclic(categoryPool, absoluteIndex);
+      const galleryImages = eventImages
+        .filter((img) => img !== coverImageUrl)
+        .slice(absoluteIndex % 4, (absoluteIndex % 4) + 3);
 
       const editionSuffix = sequence <= EVENT_BLUEPRINTS.length ? "" : ` · Edition ${Math.ceil(sequence / EVENT_BLUEPRINTS.length)}`;
 
@@ -763,7 +772,7 @@ export function buildEvents(input: {
         totalCapacity: blueprint.totalCapacity,
         waitlistEnabled: blueprint.waitlistEnabled,
         coverImageUrl,
-        galleryImages: [],
+        galleryImages,
         scenario: blueprint.scenario,
       });
     }

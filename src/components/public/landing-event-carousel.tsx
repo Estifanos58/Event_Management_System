@@ -2,13 +2,24 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Sparkles, Star } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  MapPin,
+  Pause,
+  Play,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import { EventCoverImage } from "@/components/public/event-cover-image";
 import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import type { DiscoveryEventCard } from "@/domains/discovery/types";
 
 type CarouselTab = "upcoming" | "newest";
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const AUTO_ADVANCE_MS = 6000;
 
 function formatPrice(amount: number | null, currency: string | null) {
   if (amount === null) return "Pass info pending";
@@ -55,7 +66,8 @@ export function LandingEventCarousel({
   const [activeIndex, setActiveIndex] = useState(0);
   const [visibleCount, setVisibleCount] = useState(3);
   const [translateX, setTranslateX] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -73,6 +85,8 @@ export function LandingEventCarousel({
   const maxIndex = Math.max(0, activeEvents.length - visibleCount);
   const clampedIndex = Math.min(activeIndex, maxIndex);
   const slideCount = maxIndex + 1;
+  const isAutoPlaying =
+    !prefersReducedMotion && !hoverPaused && !userPaused && maxIndex > 0;
 
   const syncMeasurements = useCallback(
     (targetIndex: number) => {
@@ -121,16 +135,16 @@ export function LandingEventCarousel({
   }, [clampedIndex, activeTab, syncMeasurements]);
 
   useEffect(() => {
-    if (prefersReducedMotion || isPaused || maxIndex <= 0) {
+    if (!isAutoPlaying) {
       return;
     }
 
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev >= maxIndex ? 0 : prev + 1));
-    }, 5500);
+    }, AUTO_ADVANCE_MS);
 
     return () => window.clearInterval(timer);
-  }, [prefersReducedMotion, isPaused, maxIndex, activeTab]);
+  }, [isAutoPlaying, maxIndex, activeTab]);
 
   if (upcomingEvents.length === 0 && newlyCreatedEvents.length === 0) {
     return null;
@@ -168,12 +182,12 @@ export function LandingEventCarousel({
   return (
     <div
       className="space-y-6"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocusCapture={() => setIsPaused(true)}
-      onBlurCapture={() => setIsPaused(false)}
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
+      onFocusCapture={() => setHoverPaused(true)}
+      onBlurCapture={() => setHoverPaused(false)}
     >
-      <div className="flex flex-col justify-between gap-5 border-b border-[#E4E4DE] pb-5 lg:flex-row lg:items-end">
+      <div className="relative flex flex-col justify-between gap-5 border-b border-[#E4E4DE] pb-6 lg:flex-row lg:items-end">
         <div>
           <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">
             Fresh &amp; Scheduled
@@ -181,7 +195,7 @@ export function LandingEventCarousel({
           <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0B0D11] sm:text-4xl">
             Now open for registration
           </h2>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#575B66]">
+          <p className="mt-2.5 max-w-xl text-base leading-relaxed text-[#575B66]">
             Browse newly published programs and upcoming gatherings ordered in real time.
           </p>
         </div>
@@ -190,7 +204,7 @@ export function LandingEventCarousel({
           <div
             role="tablist"
             aria-label="Carousel event sorting"
-            className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4DE] bg-white p-1"
+            className="inline-flex items-center gap-1 rounded-xl border border-[#DFDFD8] bg-white p-1"
           >
             {tabs.map((tab) => {
               const isSelected = activeTab === tab.id;
@@ -201,7 +215,7 @@ export function LandingEventCarousel({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => handleTabChange(tab.id)}
-                  className={`relative inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
+                  className={`relative inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
                     isSelected ? "text-white" : "text-[#575B66] hover:text-[#0B0D11]"
                   }`}
                 >
@@ -227,16 +241,39 @@ export function LandingEventCarousel({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="mr-1 hidden font-mono text-xs text-[#575B66] tabular-nums sm:inline">
+            <span className="mr-1 font-mono text-xs font-medium text-[#575B66] tabular-nums">
               {String(clampedIndex + 1).padStart(2, "0")} /{" "}
               {String(slideCount).padStart(2, "0")}
             </span>
+
+            {maxIndex > 0 ? (
+              <button
+                type="button"
+                onClick={() => setUserPaused((prev) => !prev)}
+                aria-pressed={userPaused}
+                aria-label={userPaused ? "Resume carousel auto-rotation" : "Pause carousel auto-rotation"}
+                className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-[#DFDFD8] bg-white px-3 text-xs font-semibold text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+              >
+                {userPaused ? (
+                  <>
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Resume</span>
+                  </>
+                ) : (
+                  <>
+                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Pause</span>
+                  </>
+                )}
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={goPrev}
               disabled={clampedIndex <= 0}
               aria-label="Previous events"
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DE] bg-white text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[#DFDFD8] bg-white text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -245,12 +282,24 @@ export function LandingEventCarousel({
               onClick={goNext}
               disabled={clampedIndex >= maxIndex}
               aria-label="Next events"
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DE] bg-white text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[#DFDFD8] bg-white text-[#0B0D11] transition-colors duration-150 hover:border-[#0B0D11] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
             >
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
+
+        {isAutoPlaying ? (
+          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-transparent">
+            <motion.div
+              key={`carousel-progress-${activeTab}-${clampedIndex}`}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: AUTO_ADVANCE_MS / 1000, ease: "linear" }}
+              className="h-full origin-left bg-[#E24A22]/75"
+            />
+          </div>
+        ) : null}
       </div>
 
       <div
@@ -284,126 +333,142 @@ export function LandingEventCarousel({
         aria-label={`${activeTab === "upcoming" ? "Upcoming" : "Newly added"} events carousel`}
         className="overflow-hidden pb-4 pt-2 focus-visible:outline-none"
       >
-        <motion.div
-          ref={trackRef}
-          animate={{ x: translateX }}
-          transition={
-            prefersReducedMotion
-              ? { duration: 0 }
-              : { type: "spring", stiffness: 280, damping: 32, mass: 0.9 }
-          }
-          className="flex gap-5 will-change-transform"
-        >
-          {activeEvents.map((event, idx) => {
-            const schedule = formatDateTimeInTimezone(event.startAt, event.timezone);
-            const priceLabel = formatPrice(event.minPrice, event.currency);
-            const availabilityLabel = event.soldOut
-              ? "Sold out"
-              : event.remainingTickets === null
-                ? "Open"
-                : `${event.remainingTickets} left`;
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={prefersReducedMotion ? undefined : { opacity: 0.01, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+          >
+            <motion.div
+              ref={trackRef}
+              animate={{ x: translateX }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 270, damping: 32, mass: 0.9 }
+              }
+              className="flex gap-6 will-change-transform"
+            >
+              {activeEvents.map((event, idx) => {
+                const schedule = formatDateTimeInTimezone(event.startAt, event.timezone);
+                const priceLabel = formatPrice(event.minPrice, event.currency);
+                const availabilityLabel = event.soldOut
+                  ? "Sold out"
+                  : event.remainingTickets === null
+                    ? "Open"
+                    : `${event.remainingTickets} left`;
 
-            return (
-              <article
-                key={`${activeTab}-${event.id}`}
-                className="group flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-[#E4E4DE] bg-white transition-all duration-200 hover:-translate-y-1 hover:border-[#0B0D11]/30 hover:shadow-md sm:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-2.5rem)/3)]"
-              >
-                <Link
-                  href={`/discover/${event.id}`}
-                  className="relative block aspect-16/10 overflow-hidden bg-[#F1F1EE]"
-                >
-                  <EventCoverImage
-                    src={event.coverImageUrl}
-                    category={event.category}
-                    alt={event.title}
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0B0D11]/80 via-[#0B0D11]/15 to-transparent"
-                  />
-
-                  <div className="absolute left-4 right-4 top-3.5 flex items-center justify-between text-[11px] font-mono text-white/85">
-                    <span className="tabular-nums">
-                      {String(idx + 1).padStart(2, "0")}.
-                    </span>
-                    {activeTab === "newest" ? (
-                      <span className="inline-flex items-center gap-1 font-sans text-[11px] font-medium text-[#FF8F66]">
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
-                        New listing
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs font-medium text-white/95">
-                    <span className="truncate capitalize">
-                      {event.venueMode.toLowerCase()}
-                    </span>
-                    <span className="font-mono tabular-nums">{availabilityLabel}</span>
-                  </div>
-                </Link>
-
-                <div className="flex flex-1 flex-col p-5">
-                  <div className="flex items-center justify-between gap-2 text-xs text-[#575B66]">
-                    <p className="truncate">
-                      <span className="font-semibold text-[#E24A22]">
-                        {event.category ?? "General"}
-                      </span>
-                      <span aria-hidden="true"> · </span>
-                      <span className="tabular-nums">{schedule}</span>
-                    </p>
-                    {event.ratingCount > 0 ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-[#0B0D11] tabular-nums">
-                        <Star
-                          className="h-3.5 w-3.5 fill-[#E24A22] text-[#E24A22]"
-                          aria-hidden="true"
-                        />
-                        {event.ratingAverage.toFixed(1)}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <h3 className="mt-2.5 line-clamp-2 font-display text-lg font-bold leading-snug tracking-tight text-[#0B0D11]">
+                return (
+                  <motion.article
+                    key={`${activeTab}-${event.id}`}
+                    whileHover={prefersReducedMotion ? undefined : { y: -5 }}
+                    transition={{ type: "spring", stiffness: 340, damping: 26 }}
+                    className="group flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-[#DFDFD8] bg-white transition-colors duration-200 hover:border-[#0B0D11]/30 hover:shadow-lg sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
+                  >
                     <Link
                       href={`/discover/${event.id}`}
-                      className="transition-colors duration-150 group-hover:text-[#E24A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+                      className="relative block aspect-16/10 overflow-hidden bg-[#F1F1EE]"
                     >
-                      {event.title}
-                    </Link>
-                  </h3>
+                      <EventCoverImage
+                        src={event.coverImageUrl}
+                        category={event.category}
+                        seedKey={event.id}
+                        alt={event.title}
+                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0B0D11]/85 via-[#0B0D11]/20 to-transparent"
+                      />
 
-                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#575B66]">
-                    {event.description ??
-                      "View session timings, venue details, and tiered pass inventory."}
-                  </p>
-
-                  <div className="mt-auto pt-5">
-                    <div className="flex items-center justify-between gap-3 border-t border-[#E4E4DE] pt-3.5">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs text-[#575B66]">
-                          {formatVenueLine(event)}
-                        </p>
-                        <p className="mt-0.5 font-mono text-sm font-semibold text-[#0B0D11] tabular-nums">
-                          {priceLabel}
-                        </p>
+                      <div className="absolute left-5 right-5 top-4 flex items-center justify-between text-xs font-mono text-white/90">
+                        <span className="tabular-nums">
+                          {String(idx + 1).padStart(2, "0")}.
+                        </span>
+                        {activeTab === "newest" ? (
+                          <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#FF8F66]">
+                            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                            New listing
+                          </span>
+                        ) : null}
                       </div>
-                      <Link
-                        href={`/discover/${event.id}`}
-                        aria-label={`Open ${event.title}`}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E4E4DE] bg-[#F8F8F6] text-[#0B0D11] transition-colors duration-150 group-hover:border-[#0B0D11] group-hover:bg-[#0B0D11] group-hover:text-white"
-                      >
-                        <ArrowUpRight
-                          className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                          aria-hidden="true"
-                        />
-                      </Link>
+
+                      <div className="absolute bottom-3.5 left-5 right-5 flex items-center justify-between text-xs font-medium text-white/95">
+                        <span className="truncate capitalize">
+                          {event.venueMode.toLowerCase()}
+                        </span>
+                        <span className="font-mono tabular-nums text-[#FFB196]">
+                          {availabilityLabel}
+                        </span>
+                      </div>
+                    </Link>
+
+                    <div className="flex flex-1 flex-col p-6">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#575B66]">
+                        <p className="truncate">
+                          <span className="font-semibold text-[#E24A22]">
+                            {event.category ?? "General"}
+                          </span>
+                          <span aria-hidden="true"> · </span>
+                          <span className="tabular-nums">{schedule}</span>
+                        </p>
+                        {event.ratingCount > 0 ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-semibold text-[#0B0D11] tabular-nums">
+                            <Star
+                              className="h-3.5 w-3.5 fill-[#E24A22] text-[#E24A22]"
+                              aria-hidden="true"
+                            />
+                            {event.ratingAverage.toFixed(1)}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <h3 className="mt-3 line-clamp-2 font-display text-xl font-bold leading-snug tracking-tight text-[#0B0D11]">
+                        <Link
+                          href={`/discover/${event.id}`}
+                          className="transition-colors duration-150 group-hover:text-[#E24A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
+                        >
+                          {event.title}
+                        </Link>
+                      </h3>
+
+                      <p className="mt-2.5 line-clamp-2 text-[15px] leading-relaxed text-[#575B66]">
+                        {event.description ??
+                          "View session timings, venue details, and tiered pass inventory."}
+                      </p>
+
+                      <div className="mt-auto pt-5">
+                        <div className="flex items-center justify-between gap-3 border-t border-[#E4E4DE] pt-4">
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-1.5 truncate text-xs text-[#575B66]">
+                              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#575B66]/70" aria-hidden="true" />
+                              <span className="truncate">{formatVenueLine(event)}</span>
+                            </p>
+                            <p className="mt-1 font-mono text-base font-bold text-[#0B0D11] tabular-nums">
+                              {priceLabel}
+                            </p>
+                          </div>
+                          <Link
+                            href={`/discover/${event.id}`}
+                            aria-label={`Open ${event.title}`}
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#DFDFD8] bg-[#F8F8F6] text-[#0B0D11] transition-colors duration-150 group-hover:border-[#0B0D11] group-hover:bg-[#0B0D11] group-hover:text-white"
+                          >
+                            <ArrowUpRight
+                              className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </motion.div>
+                  </motion.article>
+                );
+              })}
+            </motion.div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
@@ -419,8 +484,8 @@ export function LandingEventCarousel({
                 aria-label={`Go to slide ${idx + 1}${slideEvent ? `: ${slideEvent.title}` : ""}`}
                 className={`h-2 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22] ${
                   isCurrent
-                    ? "w-7 bg-[#E24A22]"
-                    : "w-2 bg-[#D6D6CE] hover:bg-[#575B66]"
+                    ? "w-8 bg-[#E24A22]"
+                    : "w-2.5 bg-[#D6D6CE] hover:bg-[#575B66]"
                 }`}
               />
             );
@@ -429,11 +494,11 @@ export function LandingEventCarousel({
 
         <Link
           href={activeTab === "upcoming" ? "/discover?sort=date" : "/discover"}
-          className="group inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#0B0D11] transition-colors hover:text-[#E24A22]"
+          className="group inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-[#0B0D11] transition-colors hover:text-[#E24A22]"
         >
           {activeTab === "upcoming" ? "Browse full upcoming calendar" : "Explore all listings"}
           <ArrowRight
-            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+            className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
             aria-hidden="true"
           />
         </Link>

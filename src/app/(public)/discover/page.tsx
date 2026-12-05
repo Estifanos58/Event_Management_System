@@ -13,6 +13,7 @@ import { PaginationControls } from "@/components/ui/pagination-controls";
 import { EVENT_CATEGORIES, normalizeEventCategory } from "@/domains/events/categories";
 import { getDiscoverySuggestions, listDiscoverableEvents } from "@/domains/discovery/service";
 import type { DiscoverySort } from "@/domains/discovery/types";
+import { assignDistinctLandingCovers } from "@/lib/event-cover";
 
 export const dynamic = "force-dynamic";
 
@@ -193,7 +194,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
         }),
   ]);
 
-  const items = result?.items ?? [];
+  const items = assignDistinctLandingCovers(result?.items ?? []);
   const totalPages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
   const previousPageHref = buildDiscoverHref(currentParams, {
     page: String(Math.max(1, Number(page) - 1)),
