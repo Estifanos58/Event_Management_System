@@ -1,20 +1,13 @@
 import {
-  NotificationType,
   OrderStatus,
   PaymentAttemptStatus,
   Prisma,
   ReservationStatus,
   ScopeType,
-  TicketStatus,
 } from "@prisma/client";
 import crypto from "node:crypto";
 import { writeAuditEvent } from "@/core/audit/audit";
-import {
-  cancelChapaTransaction,
-  initializeChapaPayment,
-  verifyChapaPayment,
-} from "@/core/chapa/client";
-import { verifyChapaPayloadSignature } from "@/core/chapa/signature";
+import { ChapaApiError } from "@/core/chapa/client";
 import { prisma } from "@/core/db/prisma";
 import { env } from "@/core/env";
 import {
@@ -22,19 +15,24 @@ import {
   getTraceMetadataFromContext,
   withObservabilityContext,
 } from "@/core/observability/context";
-import { enqueueOrderConfirmationNotification, enqueueSystemNotification } from "@/domains/notifications/service";
+import {
+  getPaymentProviderAdapter,
+  normalizePaymentProviderId,
+} from "@/domains/payments/providers/registry";
+import type { PaymentProviderId } from "@/domains/payments/providers/types";
 import { TicketingDomainError } from "@/domains/ticketing/errors";
 import {
-  assertInventoryInvariant,
   assertUniqueConstraintError,
-  generateTicketQrToken,
-  getEventInventoryState,
-  getTicketClassInventoryState,
-  lockEventRow,
   lockOrderRow,
-  lockTicketClassRows,
   requireTicketingSelfServicePermission,
 } from "@/domains/ticketing/inventory";
+import {
+  canDowngradeOrderFromFailureCallback,
+  isPaymentVerificationStale,
+  markOrderCaptured,
+  markPaymentFailed,
+  markPaymentProcessing,
+} from "@/domains/ticketing/payment-transitions";
 import {
   ACTIVE_PAYMENT_ATTEMPT_STATUSES,
   isFailedPaymentStatus,
@@ -42,194 +40,30 @@ import {
   isSuccessfulPaymentStatus,
   isTerminalPaymentAttemptStatus,
   normalizeProviderEventId,
-  now,
   orderCurrencyUpper,
   parseInitializePaymentInput,
   parseRetryPaymentInput,
-  toChapaCallbackInput,
   toCurrencyAmount,
 } from "@/domains/ticketing/schemas";
 import type {
   ChapaTransactionProcessResult,
   InitializePaymentInput,
   OrderPaymentStatusSnapshot,
-  PaymentReconciliationResult,
   RetryPaymentInput,
 } from "@/domains/ticketing/types";
 
-const EXPIRED_PAYMENT_GRACE_MS = 5 * 60 * 1000;
-const STALE_PENDING_PAYMENT_AGE_MS = 24 * 60 * 60 * 1000;
-
-export function canDowngradeOrderFromFailureCallback(input: {
-  orderStatus: OrderStatus;
-  attemptStatus: PaymentAttemptStatus;
-  hasOtherCapturedAttempt: boolean;
-}): boolean {
-  if (
-    input.orderStatus === OrderStatus.COMPLETED ||
-    input.orderStatus === OrderStatus.CANCELLED
-  ) {
-    return false;
-  }
-
-  if (isTerminalPaymentAttemptStatus(input.attemptStatus)) {
-    return false;
-  }
-
-  if (input.hasOtherCapturedAttempt) {
-    return false;
-  }
-
-  return true;
-}
-
-export function isPaymentVerificationStale(input: {
-  reservationStatus: ReservationStatus;
-  reservationExpiresAt: Date;
-  attemptCreatedAt: Date;
-  nowMs?: number;
-}): boolean {
-  const currentMs = input.nowMs ?? Date.now();
-  const expiredPastGrace =
-    (input.reservationStatus === ReservationStatus.EXPIRED ||
-      input.reservationExpiresAt.getTime() <= currentMs - EXPIRED_PAYMENT_GRACE_MS) &&
-    input.reservationStatus !== ReservationStatus.CONFIRMED;
-  const exceedsMaxAge =
-    currentMs - input.attemptCreatedAt.getTime() >= STALE_PENDING_PAYMENT_AGE_MS;
-
-  return expiredPastGrace || exceedsMaxAge;
-}
-
-function assertWebhookSignature(
-  receivedSignature: string | null,
-  rawBody: string,
-) {
-  if (
-    !verifyChapaPayloadSignature({
-      rawBody,
-      signature: receivedSignature,
-    })
-  ) {
-    throw new TicketingDomainError(
-      401,
-      "UNAUTHORIZED_WEBHOOK",
-      "Webhook signature verification failed.",
-    );
-  }
-}
-
-type AttendeeSnapshotEntry = {
-  ticketClassId?: string;
-  attendeeUserId?: string;
-  attendeeEmail?: string;
+export {
+  canDowngradeOrderFromFailureCallback,
+  isPaymentVerificationStale,
+  markOrderCaptured,
+  markPaymentFailed,
+  markPaymentProcessing,
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-async function resolveAttendeeAssignments(
-  tx: Prisma.TransactionClient,
-  order: {
-    attendeeSnapshot: Prisma.JsonValue | null;
-    buyerUserId: string;
-  },
-) {
-  if (!Array.isArray(order.attendeeSnapshot)) {
-    return new Map<string, string[]>();
-  }
-
-  const snapshotEntries: AttendeeSnapshotEntry[] = [];
-
-  for (const value of order.attendeeSnapshot) {
-    if (!isRecord(value)) {
-      continue;
-    }
-
-    const ticketClassIdRaw = value["ticketClassId"];
-    const attendeeUserIdRaw = value["attendeeUserId"];
-    const attendeeEmailRaw = value["attendeeEmail"];
-
-    snapshotEntries.push({
-      ticketClassId:
-        typeof ticketClassIdRaw === "string" ? ticketClassIdRaw.trim() : undefined,
-      attendeeUserId:
-        typeof attendeeUserIdRaw === "string" ? attendeeUserIdRaw.trim() : undefined,
-      attendeeEmail:
-        typeof attendeeEmailRaw === "string" ? attendeeEmailRaw.trim() : undefined,
-    });
-  }
-
-  const requestedUserIds = Array.from(
-    new Set(
-      snapshotEntries
-        .map((entry) => entry.attendeeUserId)
-        .filter((value): value is string => Boolean(value)),
-    ),
-  );
-  const requestedEmails = Array.from(
-    new Set(
-      snapshotEntries
-        .map((entry) => entry.attendeeEmail?.toLowerCase())
-        .filter((value): value is string => Boolean(value)),
-    ),
-  );
-
-  const [usersById, usersByEmail] = await Promise.all([
-    requestedUserIds.length
-      ? tx.user.findMany({
-          where: {
-            id: {
-              in: requestedUserIds,
-            },
-          },
-          select: {
-            id: true,
-          },
-        })
-      : Promise.resolve([]),
-    requestedEmails.length
-      ? tx.user.findMany({
-          where: {
-            email: {
-              in: requestedEmails,
-            },
-          },
-          select: {
-            id: true,
-            email: true,
-          },
-        })
-      : Promise.resolve([]),
-  ]);
-
-  const validUserIds = new Set(usersById.map((user) => user.id));
-  const validUsersByEmail = new Map(
-    usersByEmail.map((user) => [user.email.toLowerCase(), user.id]),
-  );
-  const assignments = new Map<string, string[]>();
-
-  for (const entry of snapshotEntries) {
-    if (!entry.ticketClassId) {
-      continue;
-    }
-
-    const resolvedUserId =
-      (entry.attendeeUserId && validUserIds.has(entry.attendeeUserId)
-        ? entry.attendeeUserId
-        : undefined) ??
-      (entry.attendeeEmail
-        ? validUsersByEmail.get(entry.attendeeEmail.toLowerCase())
-        : undefined) ??
-      order.buyerUserId;
-
-    const queue = assignments.get(entry.ticketClassId) ?? [];
-    queue.push(resolvedUserId);
-    assignments.set(entry.ticketClassId, queue);
-  }
-
-  return assignments;
-}
+export {
+  cancelExpiredChapaTransactions,
+  reconcilePendingPayments,
+} from "@/domains/ticketing/payment-reconciliation";
 
 export async function initializeOrderPayment(
   eventId: string,
@@ -238,10 +72,16 @@ export async function initializeOrderPayment(
 ) {
   const parsedInput = parseInitializePaymentInput(input);
   const authz = await requireTicketingSelfServicePermission(eventId, "payments.initialize");
+  const providerId: PaymentProviderId = normalizePaymentProviderId(parsedInput.provider);
+  const adapter = getPaymentProviderAdapter(providerId);
+
+  const callbackPath =
+    providerId === "CHAPA"
+      ? "/api/payments/chapa/callback"
+      : `/api/payments/${providerId.toLowerCase()}/callback`;
 
   const callbackUrl =
-    parsedInput.callbackUrl ??
-    `${env.NEXT_PUBLIC_APP_URL}/api/payments/chapa/callback`;
+    parsedInput.callbackUrl ?? `${env.NEXT_PUBLIC_APP_URL}${callbackPath}`;
   const returnUrl =
     parsedInput.returnUrl ??
     `${env.NEXT_PUBLIC_APP_URL}/attendee/orders?orderId=${orderId}`;
@@ -257,7 +97,7 @@ export async function initializeOrderPayment(
         orderId: string;
       }
     | {
-        kind: "NEEDS_CHAPA_INIT";
+        kind: "NEEDS_PROVIDER_INIT";
         attemptId: string;
         txRef: string;
         amountFormatted: string;
@@ -290,9 +130,7 @@ export async function initializeOrderPayment(
       }
 
       const existingAttemptByKey = await tx.paymentAttempt.findUnique({
-        where: {
-          idempotencyKey: parsedInput.idempotencyKey,
-        },
+        where: { idempotencyKey: parsedInput.idempotencyKey },
       });
 
       if (existingAttemptByKey) {
@@ -336,9 +174,7 @@ export async function initializeOrderPayment(
       const existingActiveAttempt = await tx.paymentAttempt.findFirst({
         where: {
           orderId: order.id,
-          status: {
-            in: ACTIVE_PAYMENT_ATTEMPT_STATUSES,
-          },
+          status: { in: ACTIVE_PAYMENT_ATTEMPT_STATUSES },
         },
       });
 
@@ -350,6 +186,8 @@ export async function initializeOrderPayment(
         );
       }
 
+      const normalizedOrderCurrency = orderCurrencyUpper(order.currency);
+
       if (toCurrencyAmount(order.totalAmount) === 0) {
         const freeAttempt = await tx.paymentAttempt.create({
           data: {
@@ -357,11 +195,9 @@ export async function initializeOrderPayment(
             provider: "FREE",
             status: PaymentAttemptStatus.CAPTURED,
             amount: 0,
-            currency: order.currency,
+            currency: normalizedOrderCurrency,
             idempotencyKey: parsedInput.idempotencyKey,
-            metadata: {
-              flow: "free-order",
-            },
+            metadata: { flow: "free-order" },
           },
         });
 
@@ -371,6 +207,22 @@ export async function initializeOrderPayment(
           txRef: `FREE-${freeAttempt.id}`,
           orderId: order.id,
         };
+      }
+
+      if (!adapter.supportedCurrencies.includes(normalizedOrderCurrency)) {
+        throw new TicketingDomainError(
+          422,
+          "UNPROCESSABLE_TICKETING",
+          `${adapter.label} does not support ${normalizedOrderCurrency}. Supported currencies: ${adapter.supportedCurrencies.join(", ")}.`,
+        );
+      }
+
+      if (!adapter.isConfigured()) {
+        throw new TicketingDomainError(
+          503,
+          "PROVIDER_NOT_CONFIGURED",
+          `${adapter.label} is not configured. Missing environment variables: ${adapter.getMissingEnvKeys().join(", ")}.`,
+        );
       }
 
       const buyerSnapshot = order.buyerSnapshot as {
@@ -388,13 +240,14 @@ export async function initializeOrderPayment(
       const createdAttempt = await tx.paymentAttempt.create({
         data: {
           orderId: order.id,
-          provider: "CHAPA",
+          provider: providerId,
           providerReference: txRef,
           status: PaymentAttemptStatus.INITIATED,
           amount: order.totalAmount,
-          currency: order.currency,
+          currency: normalizedOrderCurrency,
           idempotencyKey: parsedInput.idempotencyKey,
           metadata: {
+            provider: providerId,
             callbackUrl,
             returnUrl,
             ...(traceMetadata ? { observability: traceMetadata } : {}),
@@ -403,11 +256,11 @@ export async function initializeOrderPayment(
       });
 
       return {
-        kind: "NEEDS_CHAPA_INIT",
+        kind: "NEEDS_PROVIDER_INIT",
         attemptId: createdAttempt.id,
         txRef,
         amountFormatted: toCurrencyAmount(order.totalAmount).toFixed(2),
-        currency: order.currency,
+        currency: normalizedOrderCurrency,
         email,
         firstName,
         lastName,
@@ -417,9 +270,7 @@ export async function initializeOrderPayment(
   } catch (error) {
     if (assertUniqueConstraintError(error, "idempotencyKey")) {
       const existing = await prisma.paymentAttempt.findUnique({
-        where: {
-          idempotencyKey: parsedInput.idempotencyKey,
-        },
+        where: { idempotencyKey: parsedInput.idempotencyKey },
       });
 
       if (existing && existing.orderId === orderId) {
@@ -450,12 +301,8 @@ export async function initializeOrderPayment(
 
   if (txOutcome.kind === "EXPIRED_RESERVATION") {
     await prisma.reservation.update({
-      where: {
-        id: txOutcome.reservationId,
-      },
-      data: {
-        status: ReservationStatus.EXPIRED,
-      },
+      where: { id: txOutcome.reservationId },
+      data: { status: ReservationStatus.EXPIRED },
     });
 
     throw new TicketingDomainError(
@@ -471,32 +318,23 @@ export async function initializeOrderPayment(
       txOutcome.attemptId,
       txOutcome.txRef,
       null,
-      {
-        flow: "free-order",
-      },
+      { flow: "free-order" },
     );
 
-    const finalized = await prisma.paymentAttempt.findUnique({
-      where: {
-        id: txOutcome.attemptId,
-      },
+    return prisma.paymentAttempt.findUnique({
+      where: { id: txOutcome.attemptId },
     });
-
-    return finalized;
   }
 
-  let chapaResponse;
+  let initResponse;
   try {
-    chapaResponse = await initializeChapaPayment({
-      amount: txOutcome.amountFormatted,
+    initResponse = await adapter.initialize({
+      orderId,
+      txRef: txOutcome.txRef,
+      amountFormatted: txOutcome.amountFormatted,
       currency: txOutcome.currency,
-      tx_ref: txOutcome.txRef,
-      callback_url: callbackUrl,
-      return_url: returnUrl,
-      customization: {
-        title: "Ticket Purchase",
-        description: `Order ${orderId}`,
-      },
+      callbackUrl,
+      returnUrl,
       customer: {
         email: txOutcome.email,
         firstName: txOutcome.firstName,
@@ -506,7 +344,7 @@ export async function initializeOrderPayment(
     });
   } catch (error) {
     const errorMessage =
-      error instanceof Error ? error.message : "Failed to initialize payment with Chapa.";
+      error instanceof Error ? error.message : `Failed to initialize payment with ${adapter.label}.`;
 
     await prisma.$transaction(async (tx) => {
       await lockOrderRow(tx, orderId);
@@ -520,9 +358,10 @@ export async function initializeOrderPayment(
           where: { id: txOutcome.attemptId },
           data: {
             status: PaymentAttemptStatus.FAILED,
-            failureCode: "CHAPA_INIT_REQUEST_ERROR",
+            failureCode: `${providerId}_INIT_REQUEST_ERROR`,
             callbackPayload: {
               source: "initialize",
+              provider: providerId,
               error: errorMessage,
             } as Prisma.InputJsonValue,
           },
@@ -530,42 +369,19 @@ export async function initializeOrderPayment(
       }
     });
 
-    throw new TicketingDomainError(502, "UNPROCESSABLE_TICKETING", errorMessage);
-  }
+    if (error instanceof TicketingDomainError) {
+      throw error;
+    }
 
-  if (chapaResponse.status !== "success" || !chapaResponse.data?.checkout_url) {
-    await prisma.$transaction(async (tx) => {
-      await lockOrderRow(tx, orderId);
-      const currentAttempt = await tx.paymentAttempt.findUnique({
-        where: { id: txOutcome.attemptId },
-        select: { status: true },
-      });
-
-      if (currentAttempt && !isTerminalPaymentAttemptStatus(currentAttempt.status)) {
-        await tx.paymentAttempt.update({
-          where: { id: txOutcome.attemptId },
-          data: {
-            status: PaymentAttemptStatus.FAILED,
-            failureCode: "CHAPA_INIT_FAILED",
-            callbackPayload: chapaResponse as unknown as Prisma.InputJsonValue,
-          },
-        });
-      }
-    });
-
-    throw new TicketingDomainError(
-      502,
-      "UNPROCESSABLE_TICKETING",
-      chapaResponse.message || "Failed to initialize payment with Chapa.",
-    );
+    const status =
+      error instanceof ChapaApiError && error.retryable ? 503 : 502;
+    throw new TicketingDomainError(status, "UNPROCESSABLE_TICKETING", errorMessage);
   }
 
   const attempt = await prisma.$transaction(async (tx) => {
     await lockOrderRow(tx, orderId);
     const current = await tx.paymentAttempt.findUnique({
-      where: {
-        id: txOutcome.attemptId,
-      },
+      where: { id: txOutcome.attemptId },
     });
 
     if (!current || isTerminalPaymentAttemptStatus(current.status)) {
@@ -573,11 +389,10 @@ export async function initializeOrderPayment(
     }
 
     return tx.paymentAttempt.update({
-      where: {
-        id: txOutcome.attemptId,
-      },
+      where: { id: txOutcome.attemptId },
       data: {
-        checkoutUrl: chapaResponse.data!.checkout_url,
+        checkoutUrl: initResponse.checkoutUrl,
+        providerReference: initResponse.providerReference,
       },
     });
   });
@@ -592,6 +407,7 @@ export async function initializeOrderPayment(
       targetId: attempt.id,
       newValue: {
         orderId,
+        provider: providerId,
         providerReference: attempt.providerReference,
         checkoutUrl: attempt.checkoutUrl,
       },
@@ -601,433 +417,26 @@ export async function initializeOrderPayment(
   return attempt;
 }
 
-export async function markPaymentFailed(
-  attemptId: string,
-  orderId: string,
-  providerEventId: string,
-  callbackPayload: Prisma.InputJsonValue,
-  failureCode: string,
-) {
-  const outcome = await prisma.$transaction(async (tx) => {
-    await lockOrderRow(tx, orderId);
-
-    const [order, attempt, capturedSibling] = await Promise.all([
-      tx.order.findUnique({
-        where: { id: orderId },
-        select: {
-          id: true,
-          status: true,
-          eventId: true,
-          buyerUserId: true,
-          event: {
-            select: {
-              title: true,
-            },
-          },
-        },
-      }),
-      tx.paymentAttempt.findUnique({
-        where: { id: attemptId },
-        select: {
-          id: true,
-          status: true,
-        },
-      }),
-      tx.paymentAttempt.findFirst({
-        where: {
-          orderId,
-          id: { not: attemptId },
-          status: {
-            in: [PaymentAttemptStatus.CAPTURED, PaymentAttemptStatus.REFUNDED],
-          },
-        },
-        select: {
-          id: true,
-        },
-      }),
-    ]);
-
-    if (!order || !attempt) {
-      return { transitioned: false as const };
-    }
-
-    if (
-      !canDowngradeOrderFromFailureCallback({
-        orderStatus: order.status,
-        attemptStatus: attempt.status,
-        hasOtherCapturedAttempt: Boolean(capturedSibling),
-      })
-    ) {
-      return {
-        transitioned: false as const,
-        order,
-        currentStatus: attempt.status,
-      };
-    }
-
-    await tx.paymentAttempt.update({
-      where: {
-        id: attemptId,
-      },
-      data: {
-        status: PaymentAttemptStatus.FAILED,
-        failureCode,
-        providerEventId,
-        callbackPayload,
-      },
-    });
-
-    await tx.order.update({
-      where: {
-        id: orderId,
-      },
-      data: {
-        status: OrderStatus.FAILED,
-      },
-    });
-
-    return {
-      transitioned: true as const,
-      order,
-    };
-  });
-
-  if (outcome.transitioned) {
-    void enqueueSystemNotification({
-      eventId: outcome.order.eventId,
-      userIds: [outcome.order.buyerUserId],
-      type: NotificationType.PAYMENT_FAILED,
-      subject: `Payment failed for ${outcome.order.event.title}`,
-      content:
-        "We could not complete your payment. Retry checkout if your reservation is still active.",
-      idempotencyKeyBase: `txn:payment-failed:${attemptId}`,
-      metadata: {
-        orderId: outcome.order.id,
-        eventTitle: outcome.order.event.title,
-        failureCode,
-        retryUrl: `${env.NEXT_PUBLIC_APP_URL}/attendee/dashboard`,
-      },
-      maxAttempts: 6,
-    }).catch((error) => {
-      console.warn("Failed to enqueue payment failure notification", {
-        attemptId,
-        orderId,
-        error: error instanceof Error ? error.message : "unknown",
-      });
-    });
-  }
-
-  return outcome;
-}
-
-export async function markPaymentProcessing(
-  attemptId: string,
-  providerEventId: string,
-  providerReference: string,
-  callbackPayload: Prisma.InputJsonValue,
-  status: PaymentAttemptStatus = PaymentAttemptStatus.PROCESSING,
-) {
-  await prisma.$transaction(async (tx) => {
-    const attempt = await tx.paymentAttempt.findUnique({
-      where: { id: attemptId },
-      select: {
-        id: true,
-        orderId: true,
-        status: true,
-      },
-    });
-
-    if (!attempt) {
-      return;
-    }
-
-    await lockOrderRow(tx, attempt.orderId);
-
-    const [freshAttempt, order] = await Promise.all([
-      tx.paymentAttempt.findUnique({
-        where: { id: attemptId },
-        select: { status: true },
-      }),
-      tx.order.findUnique({
-        where: { id: attempt.orderId },
-        select: { status: true },
-      }),
-    ]);
-
-    if (
-      !freshAttempt ||
-      !order ||
-      order.status === OrderStatus.COMPLETED ||
-      order.status === OrderStatus.CANCELLED ||
-      isTerminalPaymentAttemptStatus(freshAttempt.status)
-    ) {
-      return;
-    }
-
-    await tx.paymentAttempt.update({
-      where: {
-        id: attemptId,
-      },
-      data: {
-        status,
-        providerEventId,
-        providerReference,
-        callbackPayload,
-        failureCode: null,
-      },
-    });
-  });
-}
-
-export async function markOrderCaptured(
-  orderId: string,
-  paymentAttemptId: string,
-  providerEventId: string,
-  providerReference: string | null,
-  callbackPayload: Prisma.InputJsonValue,
-) {
-  const result = await prisma.$transaction(
-    async (tx) => {
-      await lockOrderRow(tx, orderId);
-
-      const order = await tx.order.findUnique({
-        where: {
-          id: orderId,
-        },
-        include: {
-          event: {
-            select: {
-              id: true,
-              totalCapacity: true,
-            },
-          },
-          reservation: {
-            include: {
-              items: true,
-            },
-          },
-        },
-      });
-
-      if (!order) {
-        throw new TicketingDomainError(404, "RESERVATION_NOT_FOUND", "Order not found.");
-      }
-
-      if (order.status === OrderStatus.COMPLETED) {
-        const currentAttempt = await tx.paymentAttempt.findUnique({
-          where: { id: paymentAttemptId },
-          select: { status: true },
-        });
-
-        if (
-          currentAttempt &&
-          !isTerminalPaymentAttemptStatus(currentAttempt.status)
-        ) {
-          await tx.paymentAttempt.update({
-            where: {
-              id: paymentAttemptId,
-            },
-            data: {
-              status: PaymentAttemptStatus.CAPTURED,
-              providerEventId,
-              providerReference: providerReference ?? undefined,
-              callbackPayload,
-            },
-          });
-        }
-
-        return {
-          order,
-          issuedTickets: [] as string[],
-          alreadyCompleted: true,
-        };
-      }
-
-      if (order.reservation.status !== ReservationStatus.PENDING) {
-        throw new TicketingDomainError(
-          409,
-          "INVALID_STATE",
-          "Only pending reservations can be confirmed from payment capture.",
-        );
-      }
-
-      await lockEventRow(tx, order.eventId);
-      await lockTicketClassRows(
-        tx,
-        order.reservation.items.map((item) => item.ticketClassId),
-      );
-
-      for (const item of order.reservation.items) {
-        const inventoryState = await getTicketClassInventoryState(tx, item.ticketClassId);
-        assertInventoryInvariant(inventoryState);
-
-        if (inventoryState.available < item.quantity) {
-          throw new TicketingDomainError(
-            409,
-            "INVENTORY_UNAVAILABLE",
-            "Inventory became unavailable before payment capture could finalize.",
-          );
-        }
-      }
-
-      const eventInventory = await getEventInventoryState(
-        tx,
-        order.eventId,
-        order.event.totalCapacity,
-      );
-
-      if (eventInventory) {
-        assertInventoryInvariant(eventInventory);
-
-        const totalRequestedQuantity = order.reservation.items.reduce(
-          (sum, item) => sum + item.quantity,
-          0,
-        );
-
-        if (eventInventory.available < totalRequestedQuantity) {
-          throw new TicketingDomainError(
-            409,
-            "INVENTORY_UNAVAILABLE",
-            "Event-level capacity is no longer sufficient for this order.",
-          );
-        }
-      }
-
-      const attendeeAssignments = await resolveAttendeeAssignments(tx, order);
-      const issuedTicketIds: string[] = [];
-
-      for (const item of order.reservation.items) {
-        const attendeeQueue = attendeeAssignments.get(item.ticketClassId) ?? [];
-
-        for (let index = 0; index < item.quantity; index += 1) {
-          const attendeeId = attendeeQueue.shift() ?? order.buyerUserId;
-
-          const ticket = await tx.ticket.create({
-            data: {
-              eventId: order.eventId,
-              ticketClassId: item.ticketClassId,
-              orderId: order.id,
-              ownerId: order.buyerUserId,
-              attendeeId,
-              qrToken: crypto.randomUUID(),
-              status: TicketStatus.VALID,
-              deliveryChannels: {
-                email: true,
-                inApp: true,
-              } as Prisma.InputJsonValue,
-            },
-            select: {
-              id: true,
-              issuedAt: true,
-            },
-          });
-
-          await tx.ticket.update({
-            where: {
-              id: ticket.id,
-            },
-            data: {
-              qrToken: generateTicketQrToken({
-                ticketId: ticket.id,
-                buyerId: order.buyerUserId,
-                eventId: order.eventId,
-                boughtAt: ticket.issuedAt,
-              }),
-            },
-          });
-
-          issuedTicketIds.push(ticket.id);
-        }
-      }
-
-      const updatedOrder = await tx.order.update({
-        where: {
-          id: order.id,
-        },
-        data: {
-          status: OrderStatus.COMPLETED,
-          completedAt: now(),
-        },
-      });
-
-      await tx.reservation.update({
-        where: {
-          id: order.reservationId,
-        },
-        data: {
-          status: ReservationStatus.CONFIRMED,
-        },
-      });
-
-      await tx.paymentAttempt.update({
-        where: {
-          id: paymentAttemptId,
-        },
-        data: {
-          status: PaymentAttemptStatus.CAPTURED,
-          providerEventId,
-          providerReference: providerReference ?? undefined,
-          callbackPayload,
-        },
-      });
-
-      return {
-        order: updatedOrder,
-        issuedTickets: issuedTicketIds,
-        alreadyCompleted: false,
-      };
-    },
-    {
-      maxWait: 10_000,
-      timeout: 30_000,
-    },
-  );
-
-  if (!result.alreadyCompleted) {
-    await writeAuditEvent({
-      action: "payments.captured",
-      scopeType: ScopeType.EVENT,
-      scopeId: result.order.eventId,
-      targetType: "Order",
-      targetId: result.order.id,
-      newValue: {
-        paymentAttemptId,
-        ticketCount: result.issuedTickets.length,
-      },
-    });
-
-    void enqueueOrderConfirmationNotification(result.order.id).catch((error) => {
-      console.warn("Failed to enqueue order confirmation notification", {
-        orderId: result.order.id,
-        error: error instanceof Error ? error.message : "unknown",
-      });
-    });
-  }
-
-  return {
-    order: result.order,
-    issuedTickets: result.issuedTickets,
-  };
-}
-
-export async function processChapaTransactionByReference(
+export async function processProviderTransactionByReference(
+  provider: PaymentProviderId,
   txRef: string,
   providerEventId: string,
   payload: unknown,
+  options?: {
+    propagateTransientErrors?: boolean;
+  },
 ): Promise<ChapaTransactionProcessResult> {
+  const normalizedProvider = normalizePaymentProviderId(provider);
+  const adapter = getPaymentProviderAdapter(normalizedProvider);
   const normalizedProviderEventId = normalizeProviderEventId(providerEventId) ?? txRef;
 
   const existingAttemptByEventId = await prisma.paymentAttempt.findFirst({
     where: {
-      provider: "CHAPA",
+      provider: normalizedProvider,
       providerEventId: normalizedProviderEventId,
     },
     include: {
-      order: {
-        select: {
-          status: true,
-        },
-      },
+      order: { select: { status: true } },
     },
   });
 
@@ -1035,15 +444,11 @@ export async function processChapaTransactionByReference(
     existingAttemptByEventId ??
     (await prisma.paymentAttempt.findFirst({
       where: {
-        provider: "CHAPA",
+        provider: normalizedProvider,
         providerReference: txRef,
       },
       include: {
-        order: {
-          select: {
-            status: true,
-          },
-        },
+        order: { select: { status: true } },
       },
     }));
 
@@ -1051,7 +456,7 @@ export async function processChapaTransactionByReference(
     throw new TicketingDomainError(
       404,
       "RESERVATION_NOT_FOUND",
-      "Payment attempt not found for tx_ref.",
+      "Payment attempt not found for transaction reference.",
     );
   }
 
@@ -1071,9 +476,9 @@ export async function processChapaTransactionByReference(
 
   const processAttempt = async (): Promise<ChapaTransactionProcessResult> => {
     try {
-      const verified = await verifyChapaPayment(txRef);
+      const verified = await adapter.verifyTransaction(txRef);
 
-      if (verified.status !== "success" || !verified.data) {
+      if (!verified.verified) {
         await markPaymentProcessing(
           attempt.id,
           normalizedProviderEventId,
@@ -1089,14 +494,14 @@ export async function processChapaTransactionByReference(
         };
       }
 
-      const status = (verified.data.status ?? "").toUpperCase();
-      const verifiedAmount = Number(verified.data.amount);
+      const status = (verified.status ?? "").toUpperCase();
       const expectedAmount = toCurrencyAmount(attempt.amount);
       const amountMatches =
-        Number.isFinite(verifiedAmount) &&
-        Math.abs(verifiedAmount - expectedAmount) < 0.01;
+        typeof verified.amount === "number" &&
+        Number.isFinite(verified.amount) &&
+        Math.abs(verified.amount - expectedAmount) < 0.01;
       const currencyMatches =
-        (verified.data.currency ?? "").toUpperCase() ===
+        orderCurrencyUpper(verified.currency ?? "") ===
         orderCurrencyUpper(attempt.currency);
 
       if (!amountMatches || !currencyMatches) {
@@ -1141,7 +546,7 @@ export async function processChapaTransactionByReference(
           attempt.orderId,
           normalizedProviderEventId,
           payload as Prisma.InputJsonValue,
-          `CHAPA_STATUS_${status || "UNKNOWN"}`,
+          `${normalizedProvider}_STATUS_${status || "UNKNOWN"}`,
         );
 
         return {
@@ -1172,13 +577,29 @@ export async function processChapaTransactionByReference(
         orderId: attempt.orderId,
         status: processingStatus,
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof TicketingDomainError && error.status === 409) {
+        throw error;
+      }
+
       await markPaymentProcessing(
         attempt.id,
         normalizedProviderEventId,
         txRef,
         payload as Prisma.InputJsonValue,
       );
+
+      const isTransient =
+        (error instanceof ChapaApiError && error.retryable) ||
+        (error instanceof TicketingDomainError && error.status >= 500);
+
+      if (options?.propagateTransientErrors && isTransient) {
+        throw new TicketingDomainError(
+          503,
+          "PROVIDER_VERIFICATION_UNAVAILABLE",
+          error instanceof Error ? error.message : "Transient provider verification error.",
+        );
+      }
 
       return {
         idempotent: false,
@@ -1196,37 +617,104 @@ export async function processChapaTransactionByReference(
   return processAttempt();
 }
 
+export async function processChapaTransactionByReference(
+  txRef: string,
+  providerEventId: string,
+  payload: unknown,
+  options?: {
+    propagateTransientErrors?: boolean;
+  },
+): Promise<ChapaTransactionProcessResult> {
+  return processProviderTransactionByReference(
+    "CHAPA",
+    txRef,
+    providerEventId,
+    payload,
+    options,
+  );
+}
+
+export async function processProviderWebhook(
+  provider: PaymentProviderId,
+  signature: string | null,
+  payload: unknown,
+  options: {
+    rawBody: string;
+    propagateTransientErrors?: boolean;
+  },
+) {
+  const adapter = getPaymentProviderAdapter(provider);
+  const verified = adapter.verifyWebhookSignature({
+    rawBody: options.rawBody,
+    signature,
+  });
+
+  if (!verified) {
+    throw new TicketingDomainError(
+      401,
+      "UNAUTHORIZED_WEBHOOK",
+      `${adapter.label} webhook signature verification failed.`,
+    );
+  }
+
+  const extracted = adapter.extractWebhookPayload(payload);
+  if (!extracted) {
+    throw new TicketingDomainError(
+      400,
+      "BAD_REQUEST",
+      `${adapter.label} webhook payload is missing transaction reference.`,
+    );
+  }
+
+  return processProviderTransactionByReference(
+    adapter.id,
+    extracted.txRef,
+    extracted.providerEventId,
+    payload,
+    {
+      propagateTransientErrors: options.propagateTransientErrors ?? true,
+    },
+  );
+}
+
 export async function processChapaWebhook(
   signature: string | null,
   payload: unknown,
   options?: {
-    skipSignatureVerification?: boolean;
     rawBody?: string;
+    propagateTransientErrors?: boolean;
   },
 ) {
-  const rawBody = options?.rawBody ?? JSON.stringify(payload ?? {});
+  return processProviderWebhook("CHAPA", signature, payload, {
+    rawBody: options?.rawBody ?? JSON.stringify(payload ?? {}),
+    propagateTransientErrors: options?.propagateTransientErrors ?? true,
+  });
+}
 
-  if (!options?.skipSignatureVerification) {
-    assertWebhookSignature(signature, rawBody);
+export async function processProviderCallback(
+  provider: PaymentProviderId,
+  payload: unknown,
+) {
+  const adapter = getPaymentProviderAdapter(provider);
+  const extracted = adapter.extractWebhookPayload(payload);
+  if (!extracted) {
+    throw new TicketingDomainError(
+      400,
+      "BAD_REQUEST",
+      `${adapter.label} callback payload is missing transaction reference.`,
+    );
   }
 
-  const callbackInput = toChapaCallbackInput(payload);
-
-  return processChapaTransactionByReference(
-    callbackInput.txRef,
-    callbackInput.providerEventId ?? callbackInput.txRef,
+  return processProviderTransactionByReference(
+    adapter.id,
+    extracted.txRef,
+    extracted.providerEventId,
     payload,
   );
 }
 
 export async function processChapaCallback(payload: unknown) {
-  const callbackInput = toChapaCallbackInput(payload);
-
-  return processChapaTransactionByReference(
-    callbackInput.txRef,
-    callbackInput.providerEventId ?? callbackInput.txRef,
-    payload,
-  );
+  return processProviderCallback("CHAPA", payload);
 }
 
 export async function retryOrderPayment(
@@ -1246,9 +734,7 @@ export async function retryOrderPayment(
         eventId,
         buyerUserId: authz.session.user.id,
       },
-      include: {
-        reservation: true,
-      },
+      include: { reservation: true },
     });
 
     if (!order) {
@@ -1256,13 +742,8 @@ export async function retryOrderPayment(
     }
 
     const existingAttemptByKey = await tx.paymentAttempt.findUnique({
-      where: {
-        idempotencyKey: parsedInput.idempotencyKey,
-      },
-      select: {
-        id: true,
-        orderId: true,
-      },
+      where: { idempotencyKey: parsedInput.idempotencyKey },
+      select: { id: true, orderId: true },
     });
 
     if (existingAttemptByKey) {
@@ -1304,13 +785,9 @@ export async function retryOrderPayment(
     const activeAttempt = await tx.paymentAttempt.findFirst({
       where: {
         orderId: order.id,
-        status: {
-          in: ACTIVE_PAYMENT_ATTEMPT_STATUSES,
-        },
+        status: { in: ACTIVE_PAYMENT_ATTEMPT_STATUSES },
       },
-      select: {
-        id: true,
-      },
+      select: { id: true },
     });
 
     if (activeAttempt) {
@@ -1323,18 +800,15 @@ export async function retryOrderPayment(
 
     if (order.status === OrderStatus.FAILED) {
       await tx.order.update({
-        where: {
-          id: order.id,
-        },
-        data: {
-          status: OrderStatus.PENDING,
-        },
+        where: { id: order.id },
+        data: { status: OrderStatus.PENDING },
       });
     }
   });
 
   return initializeOrderPayment(eventId, orderId, {
     idempotencyKey: parsedInput.idempotencyKey,
+    provider: parsedInput.provider,
     returnUrl: parsedInput.returnUrl,
   });
 }
@@ -1363,9 +837,7 @@ export async function getMyOrderPaymentStatus(
         completedAt: true,
         updatedAt: true,
         paymentAttempts: {
-          orderBy: {
-            updatedAt: "desc",
-          },
+          orderBy: { updatedAt: "desc" },
           take: 1,
           select: {
             id: true,
@@ -1397,7 +869,7 @@ export async function getMyOrderPaymentStatus(
       return false;
     }
 
-    if (latestAttempt.provider !== "CHAPA" || !latestAttempt.providerReference) {
+    if (latestAttempt.provider === "FREE" || !latestAttempt.providerReference) {
       return false;
     }
 
@@ -1408,7 +880,9 @@ export async function getMyOrderPaymentStatus(
     const latestAttempt = order.paymentAttempts[0]!;
 
     try {
-      await processChapaTransactionByReference(
+      const providerId = normalizePaymentProviderId(latestAttempt.provider);
+      await processProviderTransactionByReference(
+        providerId,
         latestAttempt.providerReference!,
         latestAttempt.providerReference!,
         {
@@ -1423,7 +897,7 @@ export async function getMyOrderPaymentStatus(
         order = refreshedOrder;
       }
     } catch {
-      // Ignore sync failures here; caller still receives the latest persisted snapshot.
+      // Ignore transient sync errors here; caller receives persisted snapshot.
     }
   }
 
@@ -1451,361 +925,4 @@ export async function getMyOrderPaymentStatus(
     updatedAt: (latestAttempt?.updatedAt ?? order.updatedAt).toISOString(),
     isFinal,
   };
-}
-
-export async function reconcilePendingPayments(
-  limit = 100,
-): Promise<PaymentReconciliationResult> {
-  const attempts = await prisma.paymentAttempt.findMany({
-    where: {
-      provider: "CHAPA",
-      status: {
-        in: ACTIVE_PAYMENT_ATTEMPT_STATUSES,
-      },
-    },
-    include: {
-      order: {
-        select: {
-          status: true,
-          reservation: {
-            select: {
-              status: true,
-              expiresAt: true,
-            },
-          },
-        },
-      },
-    },
-    orderBy: {
-      createdAt: "asc",
-    },
-    take: limit,
-  });
-
-  let captured = 0;
-  let failed = 0;
-  let unresolved = 0;
-
-  for (const attempt of attempts) {
-    if (attempt.order.status === OrderStatus.COMPLETED) {
-      unresolved += 1;
-      continue;
-    }
-
-    const isStale = isPaymentVerificationStale({
-      reservationStatus: attempt.order.reservation.status,
-      reservationExpiresAt: attempt.order.reservation.expiresAt,
-      attemptCreatedAt: attempt.createdAt,
-    });
-
-    if (!attempt.providerReference) {
-      if (isStale) {
-        const res = await markPaymentFailed(
-          attempt.id,
-          attempt.orderId,
-          `MISSING-REF-${attempt.id}`,
-          { reconciliation: true, reason: "missing_provider_reference_stale" },
-          "RECONCILIATION_MISSING_REFERENCE",
-        );
-        if (res.transitioned) {
-          failed += 1;
-          continue;
-        }
-      }
-      unresolved += 1;
-      continue;
-    }
-
-    try {
-      const verified = await verifyChapaPayment(attempt.providerReference);
-
-      if (verified.status !== "success" || !verified.data) {
-        if (isStale) {
-          const res = await markPaymentFailed(
-            attempt.id,
-            attempt.orderId,
-            attempt.providerReference,
-            {
-              reconciliation: true,
-              reason: "verification_failed_stale",
-              verified,
-            } as unknown as Prisma.InputJsonValue,
-            "RECONCILIATION_EXPIRED",
-          );
-          if (res.transitioned) {
-            failed += 1;
-            continue;
-          }
-        }
-
-        await markPaymentProcessing(
-          attempt.id,
-          attempt.providerReference,
-          attempt.providerReference,
-          {
-            reconciliation: true,
-            reason: "verification_failed",
-          },
-        );
-        unresolved += 1;
-        continue;
-      }
-
-      const status = (verified.data.status ?? "").toUpperCase();
-      const verifiedAmount = Number(verified.data.amount);
-      const expectedAmount = toCurrencyAmount(attempt.amount);
-      const amountMatches =
-        Number.isFinite(verifiedAmount) &&
-        Math.abs(verifiedAmount - expectedAmount) < 0.01;
-      const currencyMatches =
-        orderCurrencyUpper(verified.data.currency ?? "") ===
-        orderCurrencyUpper(attempt.currency);
-
-      if (!amountMatches || !currencyMatches) {
-        const res = await markPaymentFailed(
-          attempt.id,
-          attempt.orderId,
-          verified.data.tx_ref,
-          {
-            reconciliation: true,
-            reason: "amount_or_currency_mismatch",
-          },
-          "RECONCILIATION_AMOUNT_OR_CURRENCY_MISMATCH",
-        );
-        if (res.transitioned) {
-          failed += 1;
-        } else {
-          unresolved += 1;
-        }
-        continue;
-      }
-
-      if (isFailedPaymentStatus(status)) {
-        const res = await markPaymentFailed(
-          attempt.id,
-          attempt.orderId,
-          verified.data.tx_ref,
-          {
-            reconciliation: true,
-            reason: "failed_provider_status",
-            status,
-          },
-          `RECONCILIATION_CHAPA_STATUS_${status || "UNKNOWN"}`,
-        );
-        if (res.transitioned) {
-          failed += 1;
-        } else {
-          unresolved += 1;
-        }
-        continue;
-      }
-
-      if (!isSuccessfulPaymentStatus(status)) {
-        if (isStale) {
-          const res = await markPaymentFailed(
-            attempt.id,
-            attempt.orderId,
-            verified.data.tx_ref,
-            {
-              reconciliation: true,
-              reason: "non_terminal_provider_status_stale",
-              status,
-            },
-            "RECONCILIATION_EXPIRED",
-          );
-          if (res.transitioned) {
-            failed += 1;
-            continue;
-          }
-        }
-
-        const nonTerminalStatus = isPendingPaymentStatus(status)
-          ? PaymentAttemptStatus.PROCESSING
-          : PaymentAttemptStatus.REQUIRES_ACTION;
-
-        await markPaymentProcessing(
-          attempt.id,
-          verified.data.tx_ref,
-          attempt.providerReference,
-          {
-            reconciliation: true,
-            reason: "non_terminal_provider_status",
-            status,
-          },
-          nonTerminalStatus,
-        );
-
-        unresolved += 1;
-        continue;
-      }
-
-      await markOrderCaptured(
-        attempt.orderId,
-        attempt.id,
-        verified.data.tx_ref,
-        attempt.providerReference,
-        {
-          reconciliation: true,
-          providerReference: attempt.providerReference,
-          status,
-        },
-      );
-
-      captured += 1;
-    } catch {
-      if (isStale) {
-        try {
-          const res = await markPaymentFailed(
-            attempt.id,
-            attempt.orderId,
-            attempt.providerReference,
-            { reconciliation: true, reason: "provider_error_stale" },
-            "RECONCILIATION_PROVIDER_ERROR",
-          );
-          if (res.transitioned) {
-            failed += 1;
-            continue;
-          }
-        } catch {
-          // Fall through to unresolved
-        }
-      }
-      unresolved += 1;
-    }
-  }
-
-  return {
-    checked: attempts.length,
-    captured,
-    failed,
-    unresolved,
-  };
-}
-
-export async function cancelExpiredChapaTransactions(eventId?: string) {
-  const attempts = await prisma.paymentAttempt.findMany({
-    where: {
-      provider: "CHAPA",
-      providerReference: {
-        not: null,
-      },
-      status: {
-        in: ACTIVE_PAYMENT_ATTEMPT_STATUSES,
-      },
-      order: {
-        eventId,
-        status: {
-          in: [OrderStatus.PENDING, OrderStatus.FAILED],
-        },
-        reservation: {
-          status: ReservationStatus.EXPIRED,
-        },
-      },
-    },
-    orderBy: {
-      createdAt: "asc",
-    },
-    take: 100,
-  });
-
-  let cancelled = 0;
-
-  for (const attempt of attempts) {
-    if (!attempt.providerReference) {
-      continue;
-    }
-
-    let cancellationPayload: unknown;
-    let shouldVoid = false;
-
-    try {
-      const cancellation = await cancelChapaTransaction(attempt.providerReference);
-      cancellationPayload = cancellation;
-      if (cancellation.status === "success") {
-        shouldVoid = true;
-      }
-    } catch (error) {
-      cancellationPayload = {
-        error: error instanceof Error ? error.message : "unknown",
-      };
-    }
-
-    if (!shouldVoid) {
-      try {
-        const verified = await verifyChapaPayment(attempt.providerReference);
-        const status = (verified.data?.status ?? "").toUpperCase();
-        if (verified.status === "success" && isSuccessfulPaymentStatus(status)) {
-          continue;
-        }
-        cancellationPayload = {
-          cancellation: cancellationPayload,
-          verified,
-        };
-        shouldVoid =
-          verified.status !== "success" || isFailedPaymentStatus(status);
-      } catch {
-        shouldVoid =
-          Date.now() - attempt.createdAt.getTime() >= STALE_PENDING_PAYMENT_AGE_MS;
-      }
-    }
-
-    if (!shouldVoid) {
-      continue;
-    }
-
-    const updated = await prisma.$transaction(async (tx) => {
-      await lockOrderRow(tx, attempt.orderId);
-
-      const [freshOrder, freshAttempt] = await Promise.all([
-        tx.order.findUnique({
-          where: { id: attempt.orderId },
-          select: { status: true },
-        }),
-        tx.paymentAttempt.findUnique({
-          where: { id: attempt.id },
-          select: { status: true },
-        }),
-      ]);
-
-      if (
-        !freshOrder ||
-        !freshAttempt ||
-        freshOrder.status === OrderStatus.COMPLETED ||
-        isTerminalPaymentAttemptStatus(freshAttempt.status)
-      ) {
-        return false;
-      }
-
-      await tx.paymentAttempt.update({
-        where: {
-          id: attempt.id,
-        },
-        data: {
-          status: PaymentAttemptStatus.VOIDED,
-          failureCode: "EXPIRED_RESERVATION_CANCELLED",
-          callbackPayload: {
-            source: "maintenance",
-            cancellation: cancellationPayload,
-          } as unknown as Prisma.InputJsonValue,
-        },
-      });
-
-      await tx.order.update({
-        where: {
-          id: attempt.orderId,
-        },
-        data: {
-          status: OrderStatus.FAILED,
-        },
-      });
-
-      return true;
-    });
-
-    if (updated) {
-      cancelled += 1;
-    }
-  }
-
-  return cancelled;
 }

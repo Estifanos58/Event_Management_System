@@ -3,18 +3,20 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "./utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 ease-in-out hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:pointer-events-none disabled:opacity-60",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-xl font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0D11] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        primary: "h-11 rounded-xl bg-orange-500 px-4 text-white hover:bg-orange-600",
-        secondary: "h-11 rounded-xl bg-gray-100 px-4 text-gray-900 hover:bg-gray-200",
-        ghost: "h-11 rounded-xl bg-transparent px-4 text-gray-900 hover:bg-gray-100",
+        primary: "bg-[#E24A22] text-white hover:bg-[#C43A16]",
+        ink: "bg-[#0B0D11] text-white hover:bg-[#1E222B]",
+        secondary:
+          "border border-[#E4E4DE] bg-[#F8F8F6] text-[#0B0D11] hover:border-[#0B0D11] hover:bg-white",
+        ghost: "bg-transparent text-[#0B0D11] hover:bg-[#F1F1EE]",
       },
       size: {
-        sm: "h-10 px-3 text-sm",
-        md: "h-11 px-4 text-sm",
-        lg: "h-12 px-5 text-base",
+        sm: "h-9 px-3 text-xs",
+        md: "h-10 px-4 text-sm",
+        lg: "h-11 px-5 text-sm",
       },
     },
     defaultVariants: {

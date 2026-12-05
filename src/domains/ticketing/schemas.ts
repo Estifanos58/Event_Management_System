@@ -108,12 +108,17 @@ export const checkoutSchema = z.object({
   allowDuplicatePurchase: z.boolean().optional(),
 });
 
+const paymentProviderSchema = z
+  .enum(["CHAPA", "TELEBIRR", "CBE_BIRR", "SANTIMPAY"])
+  .optional();
+
 export const initPaymentSchema = z.object({
   idempotencyKey: z
     .string()
     .trim()
     .min(8, "Payment idempotency key must contain at least 8 characters.")
     .max(120, "Payment idempotency key cannot exceed 120 characters."),
+  provider: paymentProviderSchema,
   returnUrl: z.url("Return URL must be a valid URL.").optional(),
   callbackUrl: z.url("Callback URL must be a valid URL.").optional(),
 });
@@ -124,6 +129,7 @@ export const retryPaymentSchema = z.object({
     .trim()
     .min(8, "Payment retry idempotency key must contain at least 8 characters.")
     .max(120, "Payment retry idempotency key cannot exceed 120 characters."),
+  provider: paymentProviderSchema,
   returnUrl: z.url("Return URL must be a valid URL.").optional(),
 });
 
@@ -340,6 +346,7 @@ export function parseInitializePaymentInput(payload: unknown): InitializePayment
 
   return {
     idempotencyKey: parsed.idempotencyKey,
+    provider: parsed.provider,
     returnUrl: normalizeOptionalText(parsed.returnUrl),
     callbackUrl: normalizeOptionalText(parsed.callbackUrl),
   };
@@ -350,6 +357,7 @@ export function parseRetryPaymentInput(payload: unknown): RetryPaymentInput {
 
   return {
     idempotencyKey: parsed.idempotencyKey,
+    provider: parsed.provider,
     returnUrl: normalizeOptionalText(parsed.returnUrl),
   };
 }

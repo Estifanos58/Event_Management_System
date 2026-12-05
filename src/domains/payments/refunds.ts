@@ -10,9 +10,11 @@ import {
   TicketStatus,
 } from "@prisma/client";
 import { writeAuditEvent } from "@/core/audit/audit";
-import { initiateChapaRefund, verifyChapaRefund } from "@/core/chapa/client";
+import { verifyChapaRefund } from "@/core/chapa/client";
 import { prisma } from "@/core/db/prisma";
 import { enqueueSystemNotification } from "@/domains/notifications/service";
+import { normalizeCurrencyCode } from "@/domains/payments/currency";
+import { getPaymentProviderAdapter } from "@/domains/payments/providers/registry";
 import {
   EPSILON,
   buildRefundProviderReference,
@@ -109,7 +111,7 @@ export function computeRefundPolicyDecision(input: {
 
   return {
     orderId: input.orderId,
-    currency: input.currency,
+    currency: normalizeCurrencyCode(input.currency),
     orderTotalAmount,
     refundedAmount,
     refundableRemaining,
@@ -251,7 +253,7 @@ async function evaluateRefundPolicyForOrder(
 
   return computeRefundPolicyDecision({
     orderId: order.id,
-    currency: order.currency,
+    currency: normalizeCurrencyCode(order.currency),
     orderTotalAmount: toDecimalNumber(order.totalAmount),
     refundedAmount: toDecimalNumber(completedRefundAggregate._sum.amount),
     committedAmount: toDecimalNumber(committedRefundAggregate._sum.amount),
@@ -296,7 +298,7 @@ export async function executeOrderRefund(
     parsedInput.overridePolicy,
   );
 
-  // Step 1: Lock order row, verify committed balance (REQUESTED + PROCESSING + COMPLETED),
+  // Step 1: Lock order row, verify currency alignment & committed balance,
   // and atomically reserve the Refund row before calling external provider.
   const reserved = await prisma.$transaction(async (tx) => {
     await lockOrderRowForFinance(tx, orderId);
@@ -329,6 +331,7 @@ export async function executeOrderRefund(
           select: {
             id: true,
             status: true,
+            currency: true,
             provider: true,
             providerReference: true,
           },
@@ -347,6 +350,17 @@ export async function executeOrderRefund(
         409,
         "INVALID_STATE",
         "Refund requires a captured payment attempt.",
+      );
+    }
+
+    const normalizedOrderCurrency = normalizeCurrencyCode(order.currency);
+    const normalizedAttemptCurrency = normalizeCurrencyCode(paymentAttempt.currency);
+
+    if (normalizedOrderCurrency !== normalizedAttemptCurrency) {
+      throw new TicketingDomainError(
+        422,
+        "UNPROCESSABLE_TICKETING",
+        `Refund aborted due to currency mismatch between order (${normalizedOrderCurrency}) and payment attempt (${normalizedAttemptCurrency}).`,
       );
     }
 
@@ -383,12 +397,23 @@ export async function executeOrderRefund(
       );
     }
 
+    if (paymentAttempt.provider !== "FREE") {
+      const adapter = getPaymentProviderAdapter(paymentAttempt.provider);
+      if (!adapter.supportsRefunds || !adapter.initiateRefund) {
+        throw new TicketingDomainError(
+          422,
+          "UNPROCESSABLE_TICKETING",
+          `Provider ${paymentAttempt.provider} does not support automated API refunds; handle disbursement offline before recording settlement adjustment.`,
+        );
+      }
+    }
+
     const requestedRefund = await tx.refund.create({
       data: {
         orderId: order.id,
         paymentAttemptId: paymentAttempt.id,
         amount: requestedAmount,
-        currency: order.currency,
+        currency: normalizedOrderCurrency,
         reason: parsedInput.reason,
         status: RefundStatus.REQUESTED,
         requestedBy: session.user.id,
@@ -397,6 +422,7 @@ export async function executeOrderRefund(
 
     return {
       order,
+      normalizedOrderCurrency,
       paymentAttempt,
       policy,
       requestedAmount,
@@ -405,7 +431,7 @@ export async function executeOrderRefund(
     };
   });
 
-  // Step 2: Call Chapa outside row lock, with complete exception recovery so a failing
+  // Step 2: Call payment provider outside row lock, with complete exception recovery so a failing
   // provider call transitions the refund cleanly to FAILED instead of staying REQUESTED.
   let resolvedStatus: RefundStatus = RefundStatus.COMPLETED;
   let providerStatus: string | undefined;
@@ -413,18 +439,24 @@ export async function executeOrderRefund(
   let providerResponse: Prisma.InputJsonValue | undefined;
   let failureCode: string | undefined;
 
-  if (reserved.paymentAttempt.provider === "CHAPA") {
+  if (reserved.paymentAttempt.provider !== "FREE") {
+    const adapter = getPaymentProviderAdapter(reserved.paymentAttempt.provider);
+
     if (!reserved.paymentAttempt.providerReference) {
       resolvedStatus = RefundStatus.FAILED;
-      failureCode = "CHAPA_REFUND_TX_REF_MISSING";
+      failureCode = `${adapter.id}_REFUND_TX_REF_MISSING`;
+    } else if (!adapter.initiateRefund) {
+      resolvedStatus = RefundStatus.FAILED;
+      failureCode = `${adapter.id}_REFUND_UNSUPPORTED`;
     } else {
       const refundReference = buildRefundProviderReference(reserved.requestedRefund.id);
 
       try {
-        const initiated = await initiateChapaRefund(reserved.paymentAttempt.providerReference, {
+        const initiated = await adapter.initiateRefund({
+          txRef: reserved.paymentAttempt.providerReference,
+          refundReference,
+          amountFormatted: reserved.requestedAmount.toFixed(2),
           reason: parsedInput.reason,
-          amount: reserved.requestedAmount.toFixed(2),
-          reference: refundReference,
           meta: {
             order_id: reserved.order.id,
             refund_id: reserved.requestedRefund.id,
@@ -432,23 +464,23 @@ export async function executeOrderRefund(
           },
         });
 
-        providerResponse = initiated as unknown as Prisma.InputJsonValue;
+        providerResponse = initiated.rawResponse as Prisma.InputJsonValue;
 
-        if (initiated.status !== "success") {
+        if (!initiated.initiated) {
           resolvedStatus = RefundStatus.FAILED;
-          failureCode = "CHAPA_REFUND_INIT_FAILED";
+          failureCode = `${adapter.id}_REFUND_INIT_FAILED`;
         } else {
-          providerRefundReference = normalizeOptionalText(initiated.data?.ref_id);
-          providerStatus = normalizeOptionalText(initiated.data?.status);
+          providerRefundReference = normalizeOptionalText(initiated.providerRefundReference);
+          providerStatus = normalizeOptionalText(initiated.providerStatus);
           resolvedStatus = mapChapaRefundStatus(providerStatus);
 
-          if (providerRefundReference) {
+          if (providerRefundReference && adapter.verifyRefund) {
             try {
-              const verifiedRefund = await verifyChapaRefund(providerRefundReference);
-              providerResponse = verifiedRefund as unknown as Prisma.InputJsonValue;
+              const verifiedRefund = await adapter.verifyRefund(providerRefundReference);
+              providerResponse = verifiedRefund.rawResponse as Prisma.InputJsonValue;
 
-              if (verifiedRefund.status === "success" && verifiedRefund.data) {
-                providerStatus = normalizeOptionalText(verifiedRefund.data.status);
+              if (verifiedRefund.verified && verifiedRefund.providerStatus) {
+                providerStatus = normalizeOptionalText(verifiedRefund.providerStatus);
                 resolvedStatus = mapChapaRefundStatus(providerStatus);
               }
             } catch {
@@ -460,9 +492,9 @@ export async function executeOrderRefund(
         }
       } catch (error) {
         resolvedStatus = RefundStatus.FAILED;
-        failureCode = "CHAPA_REFUND_REQUEST_ERROR";
+        failureCode = `${adapter.id}_REFUND_REQUEST_ERROR`;
         providerResponse = {
-          error: error instanceof Error ? error.message : "Chapa refund request failed.",
+          error: error instanceof Error ? error.message : "Provider refund request failed.",
         } as Prisma.InputJsonValue;
       }
     }
@@ -532,7 +564,7 @@ export async function executeOrderRefund(
     newValue: {
       orderId,
       amount: reserved.requestedAmount,
-      currency: reserved.order.currency,
+      currency: reserved.normalizedOrderCurrency,
       policyWindow: reserved.policy.policyWindow,
       policyPercent: reserved.policy.policyPercent,
       policyMaxRefundAmount: reserved.policy.maxRefundAmount,
@@ -561,7 +593,7 @@ export async function executeOrderRefund(
         orderId,
         eventTitle: reserved.order.event.title,
         amount: reserved.requestedAmount,
-        currency: reserved.order.currency,
+        currency: reserved.normalizedOrderCurrency,
         reason: parsedInput.reason,
         policyWindow: reserved.policy.policyWindow,
         totalRefunded: result.totalRefunded,

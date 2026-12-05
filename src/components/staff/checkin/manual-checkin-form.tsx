@@ -67,17 +67,17 @@ export function ManualCheckInForm({
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section className="space-y-4 rounded-2xl border border-[#E4E4DE] bg-white p-5">
       <div>
-        <p className="text-base font-semibold text-gray-900">Manual Check-In Override</p>
-        <p className="mt-1 text-sm text-gray-500">
-          Use only when scanner-based flow cannot resolve a valid ticket.
+        <p className="font-display text-base font-bold text-[#0B0D11]">Manual Check-In Override</p>
+        <p className="mt-1 text-xs text-[#575B66]">
+          Use when scanner input cannot resolve an attendee pass at the gate.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="grid gap-3 lg:grid-cols-2">
-        <label className="text-sm font-medium text-gray-900">
-          Ticket id
+        <label className="text-xs font-medium text-[#0B0D11]">
+          Ticket ID
           <Input
             className="mt-1"
             value={ticketId}
@@ -86,7 +86,7 @@ export function ManualCheckInForm({
           />
         </label>
 
-        <label className="text-sm font-medium text-gray-900">
+        <label className="text-xs font-medium text-[#0B0D11]">
           QR token
           <Input
             className="mt-1"
@@ -96,7 +96,7 @@ export function ManualCheckInForm({
           />
         </label>
 
-        <label className="text-sm font-medium text-gray-900">
+        <label className="text-xs font-medium text-[#0B0D11]">
           Gate
           <Select
             className="mt-1"
@@ -112,7 +112,7 @@ export function ManualCheckInForm({
           </Select>
         </label>
 
-        <label className="text-sm font-medium text-gray-900 lg:col-span-2">
+        <label className="text-xs font-medium text-[#0B0D11] lg:col-span-2">
           Override reason
           <Textarea
             className="mt-1"
@@ -125,14 +125,14 @@ export function ManualCheckInForm({
         </label>
 
         {validationError ? (
-          <p className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-700 lg:col-span-2">
+          <p className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 lg:col-span-2">
             {validationError}
           </p>
         ) : null}
 
         <div className="lg:col-span-2">
           <Button type="submit" disabled={disabled || pending || gates.length === 0}>
-            {pending ? "Submitting..." : "Submit manual check-in"}
+            {pending ? "Submitting..." : "Submit override"}
           </Button>
         </div>
       </form>

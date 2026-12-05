@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return (
     <section
       className={cn(
-        "rounded-2xl border border-gray-200 bg-white shadow-sm transition-shadow duration-200 hover:shadow-md",
+        "rounded-2xl border border-[#E4E4DE] bg-white",
         className,
       )}
       {...props}
@@ -18,11 +18,16 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn("text-xl font-bold text-gray-900", className)} {...props} />;
+  return (
+    <h2
+      className={cn("font-display text-lg font-bold tracking-tight text-[#0B0D11]", className)}
+      {...props}
+    />
+  );
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("mt-1 text-sm text-gray-500", className)} {...props} />;
+  return <p className={cn("mt-1 text-sm text-[#575B66]", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

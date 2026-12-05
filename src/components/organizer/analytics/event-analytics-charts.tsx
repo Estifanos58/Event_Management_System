@@ -37,7 +37,7 @@ type EventAnalyticsChartsProps = {
   attendanceBreakdown: BreakdownPoint[];
 };
 
-const PIE_COLORS = ["#2563eb", "#0f766e", "#d97706", "#dc2626", "#7c3aed"];
+const PIE_COLORS = ["#E24A22", "#0D9488", "#0B0D11", "#2563EB", "#D97706"];
 
 function normalizedBreakdown(input: BreakdownPoint[]) {
   const total = input.reduce((sum, item) => sum + item.value, 0);
@@ -59,39 +59,41 @@ export function EventAnalyticsCharts({
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Orders, tickets, and check-ins</p>
-        <div className="h-70 w-full">
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Orders, Tickets &amp; Check-Ins
+        </p>
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="day" />
-              <YAxis allowDecimals={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E4DE" />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#575B66" }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#575B66" }} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="orders" fill="#2563eb" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="tickets" fill="#0f766e" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="checkins" fill="#d97706" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="orders" fill="#0B0D11" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="tickets" fill="#0D9488" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="checkins" fill="#E24A22" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Revenue trend</p>
-        <div className="h-70 w-full">
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">Revenue Trend</p>
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="day" />
-              <YAxis />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E4DE" />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#575B66" }} />
+              <YAxis tick={{ fontSize: 11, fill: "#575B66" }} />
               <Tooltip />
               <Legend />
               <Line
                 type="monotone"
                 dataKey="revenue"
-                stroke="#7c3aed"
-                strokeWidth={2}
+                stroke="#E24A22"
+                strokeWidth={2.2}
                 dot={{ r: 2 }}
               />
             </LineChart>
@@ -99,26 +101,28 @@ export function EventAnalyticsCharts({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Attendance velocity</p>
-        <div className="h-70 w-full">
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Attendance Velocity
+        </p>
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="day" />
-              <YAxis allowDecimals={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E4DE" />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#575B66" }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#575B66" }} />
               <Tooltip />
               <Legend />
-              <Area type="monotone" dataKey="tickets" stroke="#2563eb" fill="#bfdbfe" />
-              <Area type="monotone" dataKey="checkins" stroke="#0f766e" fill="#99f6e4" />
+              <Area type="monotone" dataKey="tickets" stroke="#0B0D11" fill="#E4E4DE" />
+              <Area type="monotone" dataKey="checkins" stroke="#0D9488" fill="#99F6E4" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Order status mix</p>
-        <div className="h-70 w-full">
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">Order Status Mix</p>
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -132,7 +136,10 @@ export function EventAnalyticsCharts({
                 label
               >
                 {safeOrderStatus.map((entry, index) => (
-                  <Cell key={`${entry.label}-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                  <Cell
+                    key={`${entry.label}-${index}`}
+                    fill={PIE_COLORS[index % PIE_COLORS.length]}
+                  />
                 ))}
               </Pie>
               <Tooltip />
@@ -142,9 +149,11 @@ export function EventAnalyticsCharts({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4 xl:col-span-2">
-        <p className="mb-3 text-sm font-medium text-gray-900">Attendance composition</p>
-        <div className="h-70 w-full">
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5 xl:col-span-2">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Attendance Composition
+        </p>
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -158,7 +167,10 @@ export function EventAnalyticsCharts({
                 label
               >
                 {safeAttendance.map((entry, index) => (
-                  <Cell key={`${entry.label}-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                  <Cell
+                    key={`${entry.label}-${index}`}
+                    fill={PIE_COLORS[index % PIE_COLORS.length]}
+                  />
                 ))}
               </Pie>
               <Tooltip />

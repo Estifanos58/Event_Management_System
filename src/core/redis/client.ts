@@ -12,6 +12,7 @@ export interface RedisClientLike extends EventEmitter {
   connect(): Promise<void>;
   quit(): Promise<string>;
   disconnect(): void;
+  ping?(): Promise<string>;
   get(key: string): Promise<string | null>;
   set(
     key: string,
@@ -42,6 +43,7 @@ export interface RedisClientLike extends EventEmitter {
 
 const RATE_LIMIT_LUA_MARKER = "-- RATE_LIMIT_ATOMIC_WINDOW";
 const RELEASE_LOCK_LUA_MARKER = "-- RELEASE_LOCK_ATOMIC";
+const RENEW_LOCK_LUA_MARKER = "-- RENEW_LOCK_ATOMIC";
 
 export const RATE_LIMIT_ATOMIC_SCRIPT = `${RATE_LIMIT_LUA_MARKER}
 local current = redis.call("INCR", KEYS[1])
@@ -56,6 +58,13 @@ return { current, pttl }
 const RELEASE_LOCK_ATOMIC_SCRIPT = `${RELEASE_LOCK_LUA_MARKER}
 if redis.call("GET", KEYS[1]) == ARGV[1] then
   return redis.call("DEL", KEYS[1])
+end
+return 0
+`;
+
+const RENEW_LOCK_ATOMIC_SCRIPT = `${RENEW_LOCK_LUA_MARKER}
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+  return redis.call("PEXPIRE", KEYS[1], tonumber(ARGV[2]))
 end
 return 0
 `;
@@ -87,6 +96,10 @@ export class InMemoryRedis extends EventEmitter implements RedisClientLike {
 
   disconnect(): void {
     this.status = "end";
+  }
+
+  async ping(): Promise<"PONG"> {
+    return "PONG";
   }
 
   async get(key: string): Promise<string | null> {
@@ -148,7 +161,7 @@ export class InMemoryRedis extends EventEmitter implements RedisClientLike {
 
   async pexpire(key: string, milliseconds: number): Promise<number> {
     const entry = this.kv.get(key);
-    if (entry) {
+    if (entry && !this.isExpired(key)) {
       entry.expiresAt = Date.now() + milliseconds;
       return 1;
     }
@@ -192,6 +205,17 @@ export class InMemoryRedis extends EventEmitter implements RedisClientLike {
       const current = await this.get(key);
       if (current === expectedToken) {
         return this.del(key);
+      }
+      return 0;
+    }
+
+    if (script.includes(RENEW_LOCK_LUA_MARKER) && numKeys >= 1) {
+      const key = String(args[0]);
+      const expectedToken = String(args[numKeys] ?? "");
+      const ttlMs = Number(args[numKeys + 1] ?? 30_000);
+      const current = await this.get(key);
+      if (current === expectedToken) {
+        return this.pexpire(key, ttlMs);
       }
       return 0;
     }
@@ -258,6 +282,12 @@ export class InMemoryRedis extends EventEmitter implements RedisClientLike {
   }
 }
 
+export function isProductionRuntimeWithoutBuild(): boolean {
+  const isNextBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+  const isTestRunner = process.argv.some((arg) => arg.includes("--test"));
+  return process.env.NODE_ENV === "production" && !isNextBuildPhase && !isTestRunner;
+}
+
 function createIoRedisClient(redisUrl: string): RedisClientLike {
   const client = new Redis(redisUrl, {
     lazyConnect: true,
@@ -277,6 +307,12 @@ function createRedisClient(): RedisClientLike {
   const redisUrl = process.env.REDIS_URL?.trim();
   if (redisUrl) {
     return createIoRedisClient(redisUrl);
+  }
+
+  if (isProductionRuntimeWithoutBuild()) {
+    throw new Error(
+      "REDIS_URL is required in production runtime; refusing InMemoryRedis fallback.",
+    );
   }
 
   return new InMemoryRedis();
@@ -308,6 +344,31 @@ export async function ensureRedisReady(client: RedisClientLike = redis): Promise
   return (client.status as string) === "ready";
 }
 
+export async function pingRedis(client: RedisClientLike = redis): Promise<{
+  ok: boolean;
+  mode: "redis" | "memory";
+  error?: string;
+}> {
+  const mode = client instanceof InMemoryRedis ? "memory" : "redis";
+  try {
+    const ready = await ensureRedisReady(client);
+    if (!ready) {
+      return { ok: false, mode, error: "Redis client failed to become ready." };
+    }
+    if (typeof client.ping === "function") {
+      const pong = await client.ping();
+      return { ok: pong === "PONG", mode };
+    }
+    return { ok: true, mode };
+  } catch (error) {
+    return {
+      ok: false,
+      mode,
+      error: error instanceof Error ? error.message : "Redis ping failed",
+    };
+  }
+}
+
 export async function acquireDistributedLock(
   lockKey: string,
   ttlMs: number,
@@ -324,6 +385,26 @@ export async function acquireDistributedLock(
     return result === "OK" ? token : null;
   } catch {
     return null;
+  }
+}
+
+export async function renewDistributedLock(
+  lockKey: string,
+  token: string,
+  ttlMs: number,
+  client: RedisClientLike = redis,
+): Promise<boolean> {
+  try {
+    const renewed = await client.eval(
+      RENEW_LOCK_ATOMIC_SCRIPT,
+      1,
+      lockKey,
+      token,
+      Math.max(1_000, ttlMs),
+    );
+    return Number(renewed) > 0;
+  } catch {
+    return false;
   }
 }
 
@@ -350,6 +431,12 @@ export function createRedisPubSubPair(): {
       pub: createIoRedisClient(redisUrl),
       sub: createIoRedisClient(redisUrl),
     };
+  }
+
+  if (isProductionRuntimeWithoutBuild()) {
+    throw new Error(
+      "REDIS_URL is required in production runtime for WebSocket pub/sub.",
+    );
   }
 
   const pub = new InMemoryRedis();

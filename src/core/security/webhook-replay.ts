@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { env } from "@/core/env";
-import { redis } from "@/core/redis/client";
+import { ensureRedisReady, redis } from "@/core/redis/client";
 import { IntegrationDomainError } from "@/domains/integrations/errors";
 
 type WebhookReplayProtectionInput = {
@@ -94,6 +94,18 @@ export async function assertWebhookReplayProtection(
   const replayHash = crypto.createHash("sha256").update(replayKeySource).digest("hex");
   const replayCacheKey = `webhook_replay:${replayHash}`;
 
+  const redisReady = await ensureRedisReady(redis);
+  if (!redisReady) {
+    if (env.NODE_ENV === "production") {
+      throw new IntegrationDomainError(
+        503,
+        "WEBHOOK_REPLAY_STORE_UNAVAILABLE",
+        "Replay protection cache is unavailable.",
+      );
+    }
+    return;
+  }
+
   try {
     const cacheResult = await redis.set(
       replayCacheKey,
@@ -113,6 +125,14 @@ export async function assertWebhookReplayProtection(
   } catch (error) {
     if (error instanceof IntegrationDomainError) {
       throw error;
+    }
+
+    if (env.NODE_ENV === "production") {
+      throw new IntegrationDomainError(
+        503,
+        "WEBHOOK_REPLAY_STORE_UNAVAILABLE",
+        "Replay protection check failed.",
+      );
     }
   }
 }

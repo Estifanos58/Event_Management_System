@@ -106,6 +106,21 @@ export async function createReservation(eventId: string, input: CreateReservatio
         tx,
       );
 
+      const distinctReservationCurrencies = new Set(
+        normalizedItems.map((item) => {
+          const tc = ticketClassMap.get(item.ticketClassId)!;
+          return (tc.currency || event.organization?.defaultCurrency || "ETB").trim().toUpperCase();
+        }),
+      );
+
+      if (distinctReservationCurrencies.size > 1) {
+        throw new TicketingDomainError(
+          422,
+          "UNPROCESSABLE_TICKETING",
+          `Reservation cannot combine multiple ticket currencies (${Array.from(distinctReservationCurrencies).sort().join(", ")}).`,
+        );
+      }
+
       for (const item of normalizedItems) {
         const ticketClass = ticketClassMap.get(item.ticketClassId)!;
         const currentTime = now();
@@ -649,9 +664,23 @@ export async function createCheckoutOrder(eventId: string, reservationId: string
     );
   }
 
-  const currency = reservation.items.length
-    ? ticketClassMap.get(reservation.items[0].ticketClassId)?.currency ?? "USD"
-    : "USD";
+  const orgCurrency = (event.organization?.defaultCurrency ?? "ETB").trim().toUpperCase();
+  const distinctCurrencies = new Set(
+    reservation.items.map((item) => {
+      const raw = ticketClassMap.get(item.ticketClassId)?.currency ?? orgCurrency;
+      return raw.trim().toUpperCase() || orgCurrency;
+    }),
+  );
+
+  if (distinctCurrencies.size > 1) {
+    throw new TicketingDomainError(
+      422,
+      "UNPROCESSABLE_TICKETING",
+      `Checkout reservation cannot mix ticket classes with multiple currencies (${Array.from(distinctCurrencies).sort().join(", ")}).`,
+    );
+  }
+
+  const currency = distinctCurrencies.values().next().value ?? orgCurrency;
 
   let order;
   try {

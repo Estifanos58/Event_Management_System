@@ -197,16 +197,16 @@ export function ScanTicketForm({ gates, disabled = false, onSubmit }: ScanTicket
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section className="space-y-4 rounded-2xl border border-[#E4E4DE] bg-white p-5">
       <div>
-        <p className="text-base font-semibold text-gray-900">Scan Ticket</p>
-        <p className="mt-1 text-sm text-gray-500">
-          Paste QR token from scanner, or use camera-assisted capture when available.
+        <p className="font-display text-base font-bold text-[#0B0D11]">Scan Ticket</p>
+        <p className="mt-1 text-xs text-[#575B66]">
+          Paste QR token from handheld scanner or enable camera-assisted capture.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid gap-3 lg:grid-cols-[1fr_220px_auto]">
-        <label className="text-sm font-medium text-gray-900">
+      <form onSubmit={handleSubmit} className="grid gap-3 lg:grid-cols-[1fr_200px_auto]">
+        <label className="text-xs font-medium text-[#0B0D11]">
           QR token
           <Input
             className="mt-1"
@@ -217,7 +217,7 @@ export function ScanTicketForm({ gates, disabled = false, onSubmit }: ScanTicket
           />
         </label>
 
-        <label className="text-sm font-medium text-gray-900">
+        <label className="text-xs font-medium text-[#0B0D11]">
           Gate
           <Select
             className="mt-1"
@@ -235,25 +235,24 @@ export function ScanTicketForm({ gates, disabled = false, onSubmit }: ScanTicket
 
         <div className="flex items-end">
           <Button type="submit" disabled={disabled || pending || gates.length === 0}>
-            {pending ? "Scanning..." : "Scan now"}
+            {pending ? "Scanning..." : "Verify"}
           </Button>
         </div>
       </form>
 
       {decodedPayload ? (
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
-          <p className="font-semibold uppercase tracking-widest text-gray-500">Decoded QR</p>
-          <p className="mt-1">Ticket: {decodedPayload.ticketId}</p>
-          <p>Buyer: {decodedPayload.buyerId}</p>
-          <p>Event: {decodedPayload.eventId}</p>
-          <p>Bought at: {new Date(decodedPayload.boughtAt).toLocaleString()}</p>
+        <div className="rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-3 font-mono text-xs text-[#575B66]">
+          <p className="font-semibold uppercase text-[#0B0D11]">Decoded QR</p>
+          <p className="mt-1 truncate">Ticket: {decodedPayload.ticketId}</p>
+          <p className="truncate">Buyer: {decodedPayload.buyerId}</p>
+          <p className="truncate">Event: {decodedPayload.eventId}</p>
         </div>
       ) : null}
 
       {cameraSupported ? (
-        <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+        <div className="space-y-2 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium uppercase tracking-widest text-gray-500">Camera helper</p>
+            <p className="text-xs font-medium text-[#575B66]">Camera Scanner</p>
             <Button
               variant="secondary"
               size="sm"
@@ -266,17 +265,17 @@ export function ScanTicketForm({ gates, disabled = false, onSubmit }: ScanTicket
           {cameraEnabled ? (
             <video
               ref={videoRef}
-              className="w-full rounded-lg border border-gray-200 bg-gray-900/80"
+              className="w-full rounded-lg border border-[#E4E4DE] bg-[#0B0D11]"
               muted
               playsInline
             />
           ) : null}
 
-          {cameraError ? <p className="text-xs text-rose-600">{cameraError}</p> : null}
+          {cameraError ? <p className="text-xs text-rose-700">{cameraError}</p> : null}
         </div>
       ) : (
-        <p className="text-xs text-gray-500">
-          Camera scanning is not supported in this browser; hardware scanner input still works.
+        <p className="text-xs text-[#575B66]">
+          Camera scanning is unavailable in this browser; hardware barcode scanners work directly.
         </p>
       )}
     </section>

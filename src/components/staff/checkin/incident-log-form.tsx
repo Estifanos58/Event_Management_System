@@ -53,16 +53,16 @@ export function IncidentLogForm({
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section className="space-y-4 rounded-2xl border border-[#E4E4DE] bg-white p-5">
       <div>
-        <p className="text-base font-semibold text-gray-900">Incident Logging</p>
-        <p className="mt-1 text-sm text-gray-500">
-          Record check-in anomalies for audit and realtime incident broadcast.
+        <p className="font-display text-base font-bold text-[#0B0D11]">Incident Logging</p>
+        <p className="mt-1 text-xs text-[#575B66]">
+          Record gate anomalies for audit and real-time staff broadcasts.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="grid gap-3 lg:grid-cols-2">
-        <label className="text-sm font-medium text-gray-900">
+        <label className="text-xs font-medium text-[#0B0D11]">
           Gate
           <Select
             className="mt-1"
@@ -78,7 +78,7 @@ export function IncidentLogForm({
           </Select>
         </label>
 
-        <label className="text-sm font-medium text-gray-900">
+        <label className="text-xs font-medium text-[#0B0D11]">
           Severity
           <Select
             className="mt-1"
@@ -94,7 +94,7 @@ export function IncidentLogForm({
           </Select>
         </label>
 
-        <label className="text-sm font-medium text-gray-900 lg:col-span-2">
+        <label className="text-xs font-medium text-[#0B0D11] lg:col-span-2">
           Occurred at
           <Input
             className="mt-1"
@@ -104,7 +104,7 @@ export function IncidentLogForm({
           />
         </label>
 
-        <label className="text-sm font-medium text-gray-900 lg:col-span-2">
+        <label className="text-xs font-medium text-[#0B0D11] lg:col-span-2">
           Incident message
           <Textarea
             className="mt-1"

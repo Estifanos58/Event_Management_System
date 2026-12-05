@@ -18,9 +18,9 @@ type PaginationControlsProps = {
 };
 
 const DEFAULT_LINK_CLASS_NAME =
-  "inline-flex h-8 items-center rounded-lg border border-gray-200 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50";
+  "inline-flex h-8 items-center whitespace-nowrap shrink-0 rounded-lg border border-[#E4E4DE] bg-white px-3 text-xs font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]";
 const DEFAULT_DISABLED_LINK_CLASS_NAME =
-  "pointer-events-none cursor-not-allowed border-gray-100 text-gray-300";
+  "pointer-events-none cursor-not-allowed border-[#E4E4DE]/60 text-[#575B66]/40";
 
 export function PaginationControls({
   previousHref,
@@ -39,11 +39,11 @@ export function PaginationControls({
   return (
     <div
       className={cn(
-        "mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500",
+        "mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#575B66]",
         className,
       )}
     >
-      {summary ? <p className={summaryClassName}>{summary}</p> : <span />}
+      {summary ? <p className={cn("tabular-nums", summaryClassName)}>{summary}</p> : <span />}
 
       <div className={cn("flex gap-2", controlsClassName)}>
         <Link

@@ -25,6 +25,13 @@ import { TicketingDomainError } from "@/domains/ticketing/errors";
 
 export const EPSILON = 0.009;
 
+const currencySchema = z
+  .string()
+  .trim()
+  .min(3, "Currency code must be at least 3 characters.")
+  .max(6, "Currency code cannot exceed 6 characters.")
+  .transform((value) => value.toUpperCase());
+
 export const createSettlementInputSchema = z.object({
   periodStart: z.coerce.date().optional(),
   periodEnd: z.coerce.date().optional(),
@@ -34,6 +41,7 @@ export const createSettlementInputSchema = z.object({
     .min(0, "Processor fee rate cannot be negative.")
     .max(2_000, "Processor fee rate cannot exceed 2000 bps.")
     .optional(),
+  currency: currencySchema.optional(),
 });
 
 export const schedulePayoutInputSchema = z.object({
@@ -114,6 +122,7 @@ export const updatePaymentDisputeWorkflowInputSchema = z.object({
 export const financialReconciliationReportInputSchema = z.object({
   periodStart: z.coerce.date().optional(),
   periodEnd: z.coerce.date().optional(),
+  currency: currencySchema.optional(),
 });
 
 export const payoutTransitionMap: Record<PayoutStatus, PayoutStatus[]> = {
@@ -214,6 +223,11 @@ export async function loadEventFinanceContext(eventId: string) {
       status: true,
       startAt: true,
       endAt: true,
+      organization: {
+        select: {
+          defaultCurrency: true,
+        },
+      },
     },
   });
 
@@ -238,6 +252,7 @@ export function parseCreateSettlementInput(payload: unknown): CreateSettlementIn
     periodStart: parsed.periodStart,
     periodEnd: parsed.periodEnd,
     processorFeeRateBps: parsed.processorFeeRateBps,
+    currency: parsed.currency,
   };
 }
 
@@ -302,5 +317,6 @@ export function parseFinancialReconciliationReportInput(
   return {
     periodStart: parsed.periodStart,
     periodEnd: parsed.periodEnd,
+    currency: parsed.currency,
   };
 }

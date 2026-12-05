@@ -436,6 +436,7 @@ export async function duplicateEventAsDraft(
         brandingPrimaryColor: sourceEvent.brandingPrimaryColor,
         brandingAccentColor: sourceEvent.brandingAccentColor,
         registrationFormConfig: sourceEvent.registrationFormConfig ?? undefined,
+        venueLayout: sourceEvent.venueLayout ?? undefined,
         confirmationEmailTemplate: sourceEvent.confirmationEmailTemplate,
         reminderEmailTemplate: sourceEvent.reminderEmailTemplate,
         reminderLeadHours: sourceEvent.reminderLeadHours,

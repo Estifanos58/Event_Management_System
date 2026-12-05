@@ -41,7 +41,7 @@ type AdminDashboardChartsProps = {
   };
 };
 
-const PIE_COLORS = ["#f97316", "#0f766e", "#2563eb", "#9333ea", "#dc2626", "#0891b2"];
+const PIE_COLORS = ["#E24A22", "#0B0D11", "#0D9488", "#2563EB", "#D97706", "#DC2626"];
 
 function safeBreakdownData(input: BreakdownPoint[]) {
   if (input.length === 0) {
@@ -61,12 +61,12 @@ export function AdminDashboardCharts({
     {
       name: "Verified",
       value: emailVerification.verified,
-      fill: "#16a34a",
+      fill: "#0D9488",
     },
     {
       name: "Unverified",
       value: emailVerification.unverified,
-      fill: "#dc2626",
+      fill: "#DC2626",
     },
   ];
   const safeVerificationTotal = Math.max(
@@ -77,35 +77,37 @@ export function AdminDashboardCharts({
 
   return (
     <section className="grid gap-4 xl:grid-cols-2">
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">30-Day growth trend</p>
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          30-Day Platform Growth Trend
+        </p>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={growthTrend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="day" />
-              <YAxis allowDecimals={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E4DE" />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#575B66" }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#575B66" }} />
               <Tooltip />
               <Legend />
               <Area
                 type="monotone"
                 dataKey="users"
-                stroke="#f97316"
-                fill="#fed7aa"
-                fillOpacity={0.8}
+                stroke="#E24A22"
+                fill="#FDE8E1"
+                fillOpacity={0.85}
               />
               <Area
                 type="monotone"
                 dataKey="events"
-                stroke="#2563eb"
-                fill="#bfdbfe"
-                fillOpacity={0.6}
+                stroke="#0B0D11"
+                fill="#E4E4DE"
+                fillOpacity={0.65}
               />
               <Area
                 type="monotone"
                 dataKey="sessions"
-                stroke="#0f766e"
-                fill="#99f6e4"
+                stroke="#0D9488"
+                fill="#99F6E4"
                 fillOpacity={0.35}
               />
             </AreaChart>
@@ -113,26 +115,30 @@ export function AdminDashboardCharts({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Event status distribution</p>
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Event Status Distribution
+        </p>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={safeBreakdownData(eventStatusBreakdown)}
               margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" />
-              <YAxis allowDecimals={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E4DE" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#575B66" }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#575B66" }} />
               <Tooltip />
-              <Bar dataKey="value" fill="#2563eb" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="value" fill="#0B0D11" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Audit action composition (30 days)</p>
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Audit Action Composition (30 Days)
+        </p>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -160,9 +166,11 @@ export function AdminDashboardCharts({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Email verification health</p>
-        <div className="h-72 w-full">
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Email Verification Health
+        </p>
+        <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <RadialBarChart
               cx="50%"
@@ -181,8 +189,11 @@ export function AdminDashboardCharts({
             </RadialBarChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-sm text-gray-500">
-          Verified accounts: <span className="font-semibold text-gray-900">{verifiedPercent.toFixed(1)}%</span>
+        <p className="mt-2 text-xs text-[#575B66]">
+          Verified accounts:{" "}
+          <span className="font-mono font-semibold text-[#0B0D11] tabular-nums">
+            {verifiedPercent.toFixed(1)}%
+          </span>
         </p>
       </div>
     </section>

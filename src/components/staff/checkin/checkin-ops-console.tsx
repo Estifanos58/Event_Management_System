@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { IncidentLogForm } from "@/components/staff/checkin/incident-log-form";
@@ -39,6 +40,10 @@ type SyncResponse = {
 };
 
 function queueStorageKey(eventId: string) {
+  return `dinkinesh.offlineScans.v1.${eventId}`;
+}
+
+function legacyQueueStorageKey(eventId: string) {
   return `staff-offline-checkin:${eventId}`;
 }
 
@@ -76,18 +81,18 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
 
 function statusBadgeClass(status: string) {
   if (status === "ACCEPTED") {
-    return "bg-emerald-100 text-emerald-700";
+    return "border-emerald-300 bg-emerald-50 text-emerald-700";
   }
 
   if (status === "REJECTED") {
-    return "bg-rose-100 text-rose-700";
+    return "border-rose-300 bg-rose-50 text-rose-700";
   }
 
   if (status === "DUPLICATE") {
-    return "bg-amber-100 text-amber-700";
+    return "border-amber-300 bg-amber-50 text-amber-700";
   }
 
-  return "bg-gray-100 text-gray-600";
+  return "border-[#E4E4DE] bg-[#F3F2EE] text-[#575B66]";
 }
 
 export function StaffCheckInOpsConsole({
@@ -110,7 +115,9 @@ export function StaffCheckInOpsConsole({
       return [];
     }
 
-    const raw = window.localStorage.getItem(queueStorageKey(eventId));
+    const raw =
+      window.localStorage.getItem(queueStorageKey(eventId)) ??
+      window.localStorage.getItem(legacyQueueStorageKey(eventId));
     if (!raw) {
       return [];
     }
@@ -132,7 +139,9 @@ export function StaffCheckInOpsConsole({
   }, [eventId, offlineQueue]);
 
   useEffect(() => {
-    const markOnline = () => setIsOnline(true);
+    const markOnline = () => {
+      setIsOnline(true);
+    };
     const markOffline = () => setIsOnline(false);
 
     window.addEventListener("online", markOnline);
@@ -143,6 +152,69 @@ export function StaffCheckInOpsConsole({
       window.removeEventListener("offline", markOffline);
     };
   }, []);
+
+  const syncMutation = useMutation({
+    mutationFn: async () => {
+      const payload = await requestJson<SyncResponse>(`/api/events/${eventId}/checkin/sync`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          scans: offlineQueue.map((scan) => ({
+            gateId: scan.gateId,
+            scannedAt: scan.scannedAt,
+            clientScanId: scan.clientScanId,
+            deviceId: scan.deviceId,
+            mode: "OFFLINE",
+            ticketId: scan.ticketId,
+            qrToken: scan.qrToken,
+            buyerId: scan.buyerId,
+            eventId: scan.eventId,
+            boughtAt: scan.boughtAt,
+            manualOverride: scan.manualOverride,
+            reason: scan.reason,
+          })),
+        }),
+      });
+
+      return payload.result;
+    },
+    onSuccess: (result) => {
+      setLastSyncResult(result);
+
+      const failedIds = new Set(
+        result.results
+          .filter((item) => item.status === "ERROR")
+          .map((item) => item.clientScanId),
+      );
+
+      setOfflineQueue((previous) =>
+        previous.filter((scan) => failedIds.has(scan.clientScanId)),
+      );
+
+      const successResults = result.results
+        .map((item) => item.result)
+        .filter((item): item is CheckInResultRecord => Boolean(item));
+
+      if (successResults.length > 0) {
+        setRecentResults((previous) => [...successResults, ...previous].slice(0, 20));
+      }
+
+      void metricsQuery.refetch();
+      toast.success(`Offline sync processed ${result.processed} scans.`);
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Offline sync failed.");
+    },
+  });
+
+  useEffect(() => {
+    if (isOnline && offlineQueue.length > 0 && !syncMutation.isPending) {
+      void syncMutation.mutateAsync().catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnline]);
 
   const metricsQuery = useQuery({
     queryKey: ["staff-checkin-metrics", eventId],
@@ -248,8 +320,8 @@ export function StaffCheckInOpsConsole({
       }
 
       if (
-        result.result.status === "DUPLICATE"
-        && result.result.reason === "verification_in_progress"
+        result.result.status === "DUPLICATE" &&
+        result.result.reason === "verification_in_progress"
       ) {
         toast.info("This QR is currently being verified by another scanner.");
       } else {
@@ -368,86 +440,44 @@ export function StaffCheckInOpsConsole({
     },
   });
 
-  const syncMutation = useMutation({
-    mutationFn: async () => {
-      const payload = await requestJson<SyncResponse>(`/api/events/${eventId}/checkin/sync`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          scans: offlineQueue.map((scan) => ({
-            gateId: scan.gateId,
-            scannedAt: scan.scannedAt,
-            clientScanId: scan.clientScanId,
-            deviceId: scan.deviceId,
-            mode: "OFFLINE",
-            ticketId: scan.ticketId,
-            qrToken: scan.qrToken,
-            buyerId: scan.buyerId,
-            eventId: scan.eventId,
-            boughtAt: scan.boughtAt,
-            manualOverride: scan.manualOverride,
-            reason: scan.reason,
-          })),
-        }),
-      });
-
-      return payload.result;
-    },
-    onSuccess: (result) => {
-      setLastSyncResult(result);
-
-      const failedIds = new Set(
-        result.results
-          .filter((item) => item.status === "ERROR")
-          .map((item) => item.clientScanId),
-      );
-
-      setOfflineQueue((previous) =>
-        previous.filter((scan) => failedIds.has(scan.clientScanId)),
-      );
-
-      const successResults = result.results
-        .map((item) => item.result)
-        .filter((item): item is CheckInResultRecord => Boolean(item));
-
-      if (successResults.length > 0) {
-        setRecentResults((previous) => [...successResults, ...previous].slice(0, 20));
-      }
-
-      void metricsQuery.refetch();
-      toast.success(`Offline sync processed ${result.processed} scans.`);
-    },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Offline sync failed.");
-    },
-  });
-
   return (
     <div className="space-y-6">
+      {!isOnline ? (
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            You are offline. New scans are stored locally on this device and will sync automatically when connectivity returns.
+          </p>
+        </div>
+      ) : null}
+
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b border-[#E4E4DE] pb-4">
           <CardTitle>Check-In Command Center</CardTitle>
           <CardDescription>
-            Event-day operations for {eventTitle}. Capture scans, perform manual overrides, and sync
-            offline queue.
+            Live gate verification, manual override, and offline batch sync for {eventTitle}.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Accepted</p>
-            <p className="mt-2 text-2xl font-semibold text-gray-900">{statusCards.accepted}</p>
+        <CardContent className="grid gap-3 pt-5 md:grid-cols-3">
+          <div className="rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-3.5">
+            <p className="text-xs font-medium text-[#575B66]">Accepted</p>
+            <p className="mt-1.5 font-display text-2xl font-bold text-emerald-700 tabular-nums">
+              {statusCards.accepted}
+            </p>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Rejected</p>
-            <p className="mt-2 text-2xl font-semibold text-gray-900">{statusCards.rejected}</p>
+          <div className="rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-3.5">
+            <p className="text-xs font-medium text-[#575B66]">Rejected</p>
+            <p className="mt-1.5 font-display text-2xl font-bold text-rose-700 tabular-nums">
+              {statusCards.rejected}
+            </p>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-xs uppercase tracking-widest text-gray-500">Duplicate</p>
-            <p className="mt-2 text-2xl font-semibold text-gray-900">{statusCards.duplicate}</p>
+          <div className="rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-3.5">
+            <p className="text-xs font-medium text-[#575B66]">Duplicate</p>
+            <p className="mt-1.5 font-display text-2xl font-bold text-amber-700 tabular-nums">
+              {statusCards.duplicate}
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -482,6 +512,7 @@ export function StaffCheckInOpsConsole({
         <OfflineSyncPanel
           queue={offlineQueue}
           syncing={syncMutation.isPending}
+          isOnline={isOnline}
           lastSyncResult={lastSyncResult}
           onSync={async () => {
             if (offlineQueue.length === 0) {
@@ -499,42 +530,42 @@ export function StaffCheckInOpsConsole({
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Recent Check-In Results</CardTitle>
+        <CardHeader className="border-b border-[#E4E4DE] pb-4">
+          <CardTitle>Session Scan Feed</CardTitle>
           <CardDescription>
-            Latest processed check-in outcomes from scanner, manual, and sync operations.
+            Most recent check-in operations triggered on this scanner terminal.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           {recentResults.length === 0 ? (
-            <p className="text-sm text-gray-500">No recent check-in operations yet.</p>
+            <p className="text-sm text-[#575B66]">No check-in operations triggered in this session yet.</p>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {recentResults.map((result) => (
                 <article
                   key={result.checkInEventId}
-                  className="rounded-xl border border-gray-200 bg-gray-50 p-3"
+                  className="rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-3.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${statusBadgeClass(result.status)}`}
+                      className={`inline-flex rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${statusBadgeClass(result.status)}`}
                     >
                       {result.status}
                     </span>
-                    <span className="text-xs text-gray-500">
+                    <span className="font-mono text-xs text-[#575B66] tabular-nums">
                       {new Date(result.scannedAt).toLocaleString()}
                     </span>
                   </div>
 
-                  <div className="mt-3 grid gap-2 text-sm text-gray-600 sm:grid-cols-2">
+                  <div className="mt-3 grid gap-1.5 text-xs text-[#575B66] sm:grid-cols-2">
                     <p>
-                      Gate: <span className="font-medium text-gray-900">{result.gateId}</span>
+                      Gate: <span className="font-mono font-medium text-[#0B0D11]">{result.gateId}</span>
                     </p>
                     <p>
-                      Mode: <span className="font-medium text-gray-900">{result.mode}</span>
+                      Mode: <span className="font-mono font-medium text-[#0B0D11]">{result.mode}</span>
                     </p>
-                    <p className="sm:col-span-2">
-                      Ticket: <span className="font-medium text-gray-900">{result.ticketId}</span>
+                    <p className="sm:col-span-2 truncate">
+                      Ticket: <span className="font-mono font-medium text-[#0B0D11]">{result.ticketId}</span>
                     </p>
                   </div>
                 </article>
@@ -543,12 +574,6 @@ export function StaffCheckInOpsConsole({
           )}
         </CardContent>
       </Card>
-
-      {!isOnline ? (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-700">
-          You are offline. New scans will be queued and synced when connection resumes.
-        </p>
-      ) : null}
     </div>
   );
 }

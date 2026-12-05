@@ -1,4 +1,4 @@
-import "../core/env-load";
+import "../env-load";
 
 import { createServer } from "node:http";
 import { env } from "../env";

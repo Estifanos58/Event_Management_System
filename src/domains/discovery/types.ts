@@ -1,4 +1,5 @@
 import { VenueMode } from "@prisma/client";
+import type { VenueLayout } from "@/domains/events/venue-layout";
 
 export type DiscoverySort = "relevance" | "date" | "popularity" | "rating" | "price";
 

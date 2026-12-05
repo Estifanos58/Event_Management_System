@@ -235,6 +235,11 @@ export async function loadEventForTicketing(eventId: string) {
       endAt: true,
       totalCapacity: true,
       ticketSalesPaused: true,
+      organization: {
+        select: {
+          defaultCurrency: true,
+        },
+      },
     },
   });
 

@@ -49,6 +49,7 @@ export type EventDetailRecord = {
   brandingPrimaryColor: string | null;
   brandingAccentColor: string | null;
   registrationFormConfig: Prisma.JsonValue | null;
+  venueLayout: Prisma.JsonValue | null;
   confirmationEmailTemplate: string | null;
   reminderEmailTemplate: string | null;
   reminderLeadHours: number | null;
@@ -252,6 +253,7 @@ export async function loadEventOrThrow(eventId: string): Promise<EventDetailReco
       brandingPrimaryColor: true,
       brandingAccentColor: true,
       registrationFormConfig: true,
+      venueLayout: true,
       confirmationEmailTemplate: true,
       reminderEmailTemplate: true,
       reminderLeadHours: true,

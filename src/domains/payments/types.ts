@@ -4,6 +4,7 @@ export type CreateSettlementInput = {
   periodStart?: Date;
   periodEnd?: Date;
   processorFeeRateBps?: number;
+  currency?: string;
 };
 
 export type SchedulePayoutInput = {
@@ -40,6 +41,7 @@ export type UpdatePaymentDisputeWorkflowInput = {
 export type FinancialReconciliationReportInput = {
   periodStart?: Date;
   periodEnd?: Date;
+  currency?: string;
 };
 
 export type OrderRefundPolicyDecision = {
@@ -59,10 +61,50 @@ export type OrderRefundPolicyDecision = {
   };
 };
 
+export type CurrencyReconciliationBreakdown = {
+  currency: string;
+  orders: {
+    completedCount: number;
+    subtotalAmount: number;
+    taxAmount: number;
+    feeAmount: number;
+    discountAmount: number;
+    totalAmount: number;
+  };
+  payments: {
+    capturedCount: number;
+    capturedAmount: number;
+    failedCount: number;
+  };
+  refunds: {
+    completedCount: number;
+    completedAmount: number;
+  };
+  settlements: {
+    count: number;
+    netAmount: number;
+    byStatus: Record<string, number>;
+  };
+  payouts: {
+    count: number;
+    amount: number;
+    byStatus: Record<string, number>;
+  };
+  reconciliation: {
+    expectedNetFromOrders: number;
+    settlementNetRecorded: number;
+    variance: number;
+  };
+};
+
 export type FinancialReconciliationReport = {
   eventId: string;
   periodStart: string;
   periodEnd: string;
+  currency: string | null;
+  currencies: string[];
+  isMultiCurrency: boolean;
+  byCurrency: CurrencyReconciliationBreakdown[];
   orders: {
     completedCount: number;
     subtotalAmount: number;

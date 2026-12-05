@@ -26,6 +26,23 @@ const envSchema = z
     CHAPA_SECRET_KEY: z.string().min(1).optional(),
     CHAPA_WEBHOOK_SECRET: z.string().min(1).optional(),
     CHAPA_BASE_URL: z.string().url().default("https://api.chapa.co/v1"),
+    TELEBIRR_APP_ID: z.string().min(1).optional(),
+    TELEBIRR_APP_KEY: z.string().min(1).optional(),
+    TELEBIRR_MERCHANT_CODE: z.string().min(1).optional(),
+    TELEBIRR_WEBHOOK_SECRET: z.string().min(1).optional(),
+    TELEBIRR_BASE_URL: z.string().url().optional(),
+    CBE_BIRR_MERCHANT_ID: z.string().min(1).optional(),
+    CBE_BIRR_API_KEY: z.string().min(1).optional(),
+    CBE_BIRR_WEBHOOK_SECRET: z.string().min(1).optional(),
+    CBE_BIRR_BASE_URL: z.string().url().optional(),
+    SANTIMPAY_MERCHANT_ID: z.string().min(1).optional(),
+    SANTIMPAY_API_KEY: z.string().min(1).optional(),
+    SANTIMPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
+    SANTIMPAY_BASE_URL: z.string().url().optional(),
+    WALLET_PASS_SIGNING_SECRET: z.string().min(1).optional(),
+    APPLE_WALLET_TEAM_ID: z.string().min(1).optional(),
+    APPLE_WALLET_PASS_TYPE_ID: z.string().min(1).optional(),
+    GOOGLE_WALLET_ISSUER_ID: z.string().min(1).optional(),
     GMAIL_SMTP_USER: z
       .string()
       .email("GMAIL_SMTP_USER must be a valid email address")
@@ -103,13 +120,23 @@ const envSchema = z
   })
   .superRefine((data, ctx) => {
     const isNextBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
-    if (data.NODE_ENV === "production" && !isNextBuildPhase) {
+    const isTestRunner = process.argv.some((arg) => arg.includes("--test"));
+    if (data.NODE_ENV === "production" && !isNextBuildPhase && !isTestRunner) {
       if (!data.BETTER_AUTH_SECRET || data.BETTER_AUTH_SECRET.length < 32) {
         ctx.addIssue({
           code: "custom",
           path: ["BETTER_AUTH_SECRET"],
           message:
             "BETTER_AUTH_SECRET must be explicitly configured (at least 32 characters) in production.",
+        });
+      }
+
+      if (!data.REDIS_URL) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["REDIS_URL"],
+          message:
+            "REDIS_URL is mandatory in production for distributed rate limiting, replay protection, and worker locks.",
         });
       }
     }
@@ -126,6 +153,23 @@ const parsed = envSchema.safeParse({
   CHAPA_SECRET_KEY: process.env.CHAPA_SECRET_KEY || undefined,
   CHAPA_WEBHOOK_SECRET: process.env.CHAPA_WEBHOOK_SECRET || undefined,
   CHAPA_BASE_URL: process.env.CHAPA_BASE_URL || undefined,
+  TELEBIRR_APP_ID: process.env.TELEBIRR_APP_ID || undefined,
+  TELEBIRR_APP_KEY: process.env.TELEBIRR_APP_KEY || undefined,
+  TELEBIRR_MERCHANT_CODE: process.env.TELEBIRR_MERCHANT_CODE || undefined,
+  TELEBIRR_WEBHOOK_SECRET: process.env.TELEBIRR_WEBHOOK_SECRET || undefined,
+  TELEBIRR_BASE_URL: process.env.TELEBIRR_BASE_URL || undefined,
+  CBE_BIRR_MERCHANT_ID: process.env.CBE_BIRR_MERCHANT_ID || undefined,
+  CBE_BIRR_API_KEY: process.env.CBE_BIRR_API_KEY || undefined,
+  CBE_BIRR_WEBHOOK_SECRET: process.env.CBE_BIRR_WEBHOOK_SECRET || undefined,
+  CBE_BIRR_BASE_URL: process.env.CBE_BIRR_BASE_URL || undefined,
+  SANTIMPAY_MERCHANT_ID: process.env.SANTIMPAY_MERCHANT_ID || undefined,
+  SANTIMPAY_API_KEY: process.env.SANTIMPAY_API_KEY || undefined,
+  SANTIMPAY_WEBHOOK_SECRET: process.env.SANTIMPAY_WEBHOOK_SECRET || undefined,
+  SANTIMPAY_BASE_URL: process.env.SANTIMPAY_BASE_URL || undefined,
+  WALLET_PASS_SIGNING_SECRET: process.env.WALLET_PASS_SIGNING_SECRET || undefined,
+  APPLE_WALLET_TEAM_ID: process.env.APPLE_WALLET_TEAM_ID || undefined,
+  APPLE_WALLET_PASS_TYPE_ID: process.env.APPLE_WALLET_PASS_TYPE_ID || undefined,
+  GOOGLE_WALLET_ISSUER_ID: process.env.GOOGLE_WALLET_ISSUER_ID || undefined,
   GMAIL_SMTP_USER: process.env.GMAIL_SMTP_USER || undefined,
   GMAIL_SMTP_APP_PASSWORD: process.env.GMAIL_SMTP_APP_PASSWORD || undefined,
   EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || undefined,
@@ -171,6 +215,10 @@ const parsed = envSchema.safeParse({
 if (!parsed.success) {
   console.error("Invalid environment variables", parsed.error.flatten().fieldErrors);
   throw new Error("Environment variable validation failed");
+}
+
+export function validateProductionEnv(rawEnv: Record<string, string | undefined>) {
+  return envSchema.safeParse(rawEnv);
 }
 
 export const env = {

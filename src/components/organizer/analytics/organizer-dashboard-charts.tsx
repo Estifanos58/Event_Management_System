@@ -51,10 +51,10 @@ type OrganizerDashboardChartsProps = {
   };
 };
 
-const PIE_COLORS = ["#f97316", "#0f766e", "#2563eb", "#9333ea", "#dc2626"];
+const PIE_COLORS = ["#E24A22", "#0B0D11", "#0D9488", "#2563EB", "#D97706"];
 
 function formatMoney(amount: number, currency: string) {
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,
     maximumFractionDigits: 2,
@@ -84,12 +84,12 @@ export function OrganizerDashboardCharts({
     {
       name: "Checked In",
       value: checkedIn,
-      fill: "#16a34a",
+      fill: "#0D9488",
     },
     {
       name: "Not Checked In",
       value: notCheckedIn,
-      fill: "#d97706",
+      fill: "#D97706",
     },
   ];
   const conversionTotal = Math.max(1, checkedIn + notCheckedIn);
@@ -97,21 +97,28 @@ export function OrganizerDashboardCharts({
 
   return (
     <section className="grid gap-4 xl:grid-cols-2">
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">30-day revenue and order trend</p>
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="font-display text-sm font-bold text-[#0B0D11]">
+            30-Day Revenue &amp; Order Trend ({currency})
+          </p>
+        </div>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={safeTrend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="day" />
-              <YAxis yAxisId="left" />
-              <YAxis yAxisId="right" orientation="right" allowDecimals={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E4DE" />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#575B66" }} />
+              <YAxis yAxisId="left" tick={{ fontSize: 11, fill: "#575B66" }} />
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                allowDecimals={false}
+                tick={{ fontSize: 11, fill: "#575B66" }}
+              />
               <Tooltip
                 formatter={(value, name) => {
                   const numericValue =
-                    typeof value === "number"
-                      ? value
-                      : Number(value ?? 0);
+                    typeof value === "number" ? value : Number(value ?? 0);
 
                   if (name === "revenue") {
                     return formatMoney(numericValue, currency);
@@ -121,32 +128,56 @@ export function OrganizerDashboardCharts({
                 }}
               />
               <Legend />
-              <Area yAxisId="left" type="monotone" dataKey="revenue" stroke="#f97316" fill="#ffedd5" />
-              <Line yAxisId="right" type="monotone" dataKey="orders" stroke="#2563eb" strokeWidth={2} dot={false} />
+              <Area
+                yAxisId="left"
+                type="monotone"
+                dataKey="revenue"
+                stroke="#E24A22"
+                fill="#FDE8E1"
+              />
+              <Line
+                yAxisId="right"
+                type="monotone"
+                dataKey="orders"
+                stroke="#0B0D11"
+                strokeWidth={2}
+                dot={false}
+              />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Top events drilldown (30 days)</p>
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Top Events Drilldown (30 Days)
+        </p>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={safeTopEvents} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" interval={0} angle={-20} textAnchor="end" height={60} />
-              <YAxis allowDecimals={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E4DE" />
+              <XAxis
+                dataKey="label"
+                interval={0}
+                angle={-20}
+                textAnchor="end"
+                height={60}
+                tick={{ fontSize: 11, fill: "#575B66" }}
+              />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#575B66" }} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="orders" fill="#2563eb" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="checkins" fill="#0f766e" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="orders" fill="#0B0D11" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="checkins" fill="#0D9488" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Event lifecycle mix</p>
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Event Lifecycle Mix
+        </p>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -161,7 +192,10 @@ export function OrganizerDashboardCharts({
                 label
               >
                 {safeStatus.map((entry, index) => (
-                  <Cell key={`${entry.status}-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                  <Cell
+                    key={`${entry.status}-${index}`}
+                    fill={PIE_COLORS[index % PIE_COLORS.length]}
+                  />
                 ))}
               </Pie>
               <Tooltip />
@@ -171,9 +205,11 @@ export function OrganizerDashboardCharts({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <p className="mb-3 text-sm font-medium text-gray-900">Attendance conversion</p>
-        <div className="h-72 w-full">
+      <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+        <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+          Attendance Conversion
+        </p>
+        <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <RadialBarChart
               cx="50%"
@@ -190,8 +226,11 @@ export function OrganizerDashboardCharts({
             </RadialBarChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-sm text-gray-500">
-          Check-in conversion: <span className="font-semibold text-gray-900">{conversionRate.toFixed(1)}%</span>
+        <p className="mt-2 text-xs text-[#575B66]">
+          Check-in conversion:{" "}
+          <span className="font-mono font-semibold text-[#0B0D11] tabular-nums">
+            {conversionRate.toFixed(1)}%
+          </span>
         </p>
       </div>
     </section>

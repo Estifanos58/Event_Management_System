@@ -26,7 +26,28 @@ type MemoryBucket = {
   resetAt: number;
 };
 
+const MAX_MEMORY_BUCKETS = 5_000;
 const memoryBuckets = new Map<string, MemoryBucket>();
+
+function pruneMemoryBuckets(nowMs: number) {
+  if (memoryBuckets.size < MAX_MEMORY_BUCKETS) {
+    return;
+  }
+
+  for (const [key, bucket] of memoryBuckets.entries()) {
+    if (bucket.resetAt <= nowMs) {
+      memoryBuckets.delete(key);
+    }
+  }
+
+  while (memoryBuckets.size >= MAX_MEMORY_BUCKETS) {
+    const oldestKey = memoryBuckets.keys().next().value;
+    if (!oldestKey) {
+      break;
+    }
+    memoryBuckets.delete(oldestKey);
+  }
+}
 
 function getClientIp(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -97,6 +118,7 @@ function evaluateMemoryRateLimit(
   policy: RateLimitPolicy,
 ): RateLimitDecision {
   const nowMs = Date.now();
+  pruneMemoryBuckets(nowMs);
   const existing = memoryBuckets.get(key);
 
   if (!existing || existing.resetAt <= nowMs) {
@@ -139,7 +161,13 @@ export async function enforceApiRateLimit(
 
   try {
     decision = await evaluateRedisRateLimit(bucketKey, policy);
-  } catch {
+  } catch (error) {
+    if (process.env.NODE_ENV === "production") {
+      console.warn("[RateLimit] Redis degraded; applying bounded in-process rate limit", {
+        namespace: policy.namespace,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+    }
     decision = evaluateMemoryRateLimit(bucketKey, policy);
   }
 

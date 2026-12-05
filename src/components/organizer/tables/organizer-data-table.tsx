@@ -89,32 +89,28 @@ export function OrganizerDataTable<TData>({
         />
       ) : null}
 
-      <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-2xl border border-[#E4E4DE] bg-white">
         <table className="w-full min-w-full text-sm">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr
                 key={headerGroup.id}
-                className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500"
+                className="border-b border-[#E4E4DE] bg-[#F8F8F6] text-left text-xs font-semibold text-[#575B66]"
               >
                 {headerGroup.headers.map((header) => {
                   const sorted = header.column.getIsSorted();
-                  const sortLabel =
-                    sorted === "asc" ? " ↑" : sorted === "desc" ? " ↓" : "";
+                  const sortLabel = sorted === "asc" ? "↑" : sorted === "desc" ? "↓" : "";
 
                   return (
-                    <th key={header.id} className="px-6 py-4 font-semibold uppercase tracking-wider">
+                    <th key={header.id} className="px-5 py-3.5 font-semibold">
                       {header.isPlaceholder ? null : header.column.getCanSort() ? (
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 font-semibold hover:text-gray-900 transition-colors"
+                          className="inline-flex items-center gap-1 font-semibold text-[#575B66] transition-colors hover:text-[#0B0D11]"
                           onClick={header.column.getToggleSortingHandler()}
                         >
-                          {flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                          <span className="text-[10px] text-gray-400">{sortLabel.trim()}</span>
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <span className="font-mono text-[10px] text-[#575B66]">{sortLabel}</span>
                         </button>
                       ) : (
                         flexRender(header.column.columnDef.header, header.getContext())
@@ -126,11 +122,11 @@ export function OrganizerDataTable<TData>({
             ))}
           </thead>
 
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-[#E4E4DE]">
             {table.getRowModel().rows.length === 0 ? (
               <tr>
                 <td
-                  className="px-6 py-12 text-center text-sm text-gray-500"
+                  className="px-5 py-12 text-center text-sm text-[#575B66]"
                   colSpan={columns.length}
                 >
                   {emptyMessage}
@@ -138,9 +134,9 @@ export function OrganizerDataTable<TData>({
               </tr>
             ) : (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="align-top hover:bg-gray-50/50 transition-colors">
+                <tr key={row.id} className="align-top transition-colors hover:bg-[#F8F8F6]/70">
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-6 py-4 whitespace-nowrap">
+                    <td key={cell.id} className="px-5 py-3.5 whitespace-nowrap text-[#0B0D11] tabular-nums">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
@@ -151,13 +147,13 @@ export function OrganizerDataTable<TData>({
         </table>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-500 pt-2">
-        <p className="font-medium">
+      <div className="flex flex-col items-center justify-between gap-3 pt-1 text-xs text-[#575B66] sm:flex-row tabular-nums">
+        <p className="font-mono font-medium">
           Showing {range} of {filteredCount}
         </p>
 
         <div className="flex items-center gap-2">
-          <span>
+          <span className="font-mono">
             Page {Math.min(currentPage, Math.max(totalPages, 1))} of {Math.max(totalPages, 1)}
           </span>
           <Button

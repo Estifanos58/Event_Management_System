@@ -9,6 +9,10 @@ import {
 import { writeAuditEvent } from "@/core/audit/audit";
 import { prisma } from "@/core/db/prisma";
 import {
+  assertSingleCurrency,
+  normalizeCurrencyCode,
+} from "@/domains/payments/currency";
+import {
   assertValidPeriod,
   loadEventFinanceContext,
   now,
@@ -23,6 +27,7 @@ import {
 } from "@/domains/payments/schemas";
 import type {
   CreateSettlementInput,
+  CurrencyReconciliationBreakdown,
   FinancialReconciliationReport,
   FinancialReconciliationReportInput,
   SchedulePayoutInput,
@@ -46,9 +51,63 @@ export async function createSettlementRecord(
     parsedInput.periodEnd ?? new Date(Math.min(now().getTime(), event.endAt.getTime()));
   assertValidPeriod(periodStart, periodEnd);
 
+  const completedOrderCurrencies = await prisma.order.groupBy({
+    by: ["currency"],
+    where: {
+      eventId,
+      status: OrderStatus.COMPLETED,
+      completedAt: {
+        gte: periodStart,
+        lte: periodEnd,
+      },
+      ...(parsedInput.currency
+        ? {
+            currency: parsedInput.currency,
+          }
+        : {}),
+    },
+    _count: {
+      _all: true,
+    },
+  });
+
+  let targetCurrency = parsedInput.currency;
+  if (!targetCurrency) {
+    if (completedOrderCurrencies.length > 1) {
+      throw new TicketingDomainError(
+        422,
+        "UNPROCESSABLE_TICKETING",
+        `Event has completed orders across multiple currencies (${completedOrderCurrencies
+          .map((row) => normalizeCurrencyCode(row.currency))
+          .sort()
+          .join(", ")}). Specify currency when creating a settlement.`,
+      );
+    }
+
+    if (completedOrderCurrencies.length === 1) {
+      targetCurrency = normalizeCurrencyCode(
+        completedOrderCurrencies[0].currency,
+        event.organization.defaultCurrency,
+      );
+    } else {
+      const ticketClassCurrency = await prisma.ticketClass.findFirst({
+        where: { eventId },
+        orderBy: { price: "desc" },
+        select: { currency: true },
+      });
+      targetCurrency = normalizeCurrencyCode(
+        ticketClassCurrency?.currency,
+        event.organization.defaultCurrency,
+      );
+    }
+  } else {
+    targetCurrency = normalizeCurrencyCode(targetCurrency, event.organization.defaultCurrency);
+  }
+
   const existing = await prisma.settlement.findFirst({
     where: {
       eventId,
+      currency: targetCurrency,
       periodStart,
       periodEnd,
     },
@@ -61,10 +120,11 @@ export async function createSettlementRecord(
     };
   }
 
-  const [orderAggregate, refundAggregate, currencySample] = await Promise.all([
+  const [orderAggregate, refundAggregate] = await Promise.all([
     prisma.order.aggregate({
       where: {
         eventId,
+        currency: targetCurrency,
         status: OrderStatus.COMPLETED,
         completedAt: {
           gte: periodStart,
@@ -82,6 +142,7 @@ export async function createSettlementRecord(
     }),
     prisma.refund.aggregate({
       where: {
+        currency: targetCurrency,
         order: {
           eventId,
         },
@@ -95,17 +156,6 @@ export async function createSettlementRecord(
         amount: true,
       },
     }),
-    prisma.order.findFirst({
-      where: {
-        eventId,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-      select: {
-        currency: true,
-      },
-    }),
   ]);
 
   const grossAmount = roundCurrency(toDecimalNumber(orderAggregate._sum.totalAmount));
@@ -117,7 +167,6 @@ export async function createSettlementRecord(
   const netAmount = roundCurrency(
     Math.max(0, grossAmount - taxAmount - platformFeeAmount - processorFeeAmount - refundAmount),
   );
-  const currency = currencySample?.currency ?? "USD";
   const settlementStatus =
     periodEnd.getTime() <= now().getTime() ? SettlementStatus.READY : SettlementStatus.PENDING;
 
@@ -130,7 +179,7 @@ export async function createSettlementRecord(
       platformFeeAmount,
       processorFeeAmount,
       netAmount,
-      currency,
+      currency: targetCurrency,
       status: settlementStatus,
       periodStart,
       periodEnd,
@@ -153,7 +202,7 @@ export async function createSettlementRecord(
       processorFeeAmount,
       refundAmount,
       netAmount,
-      currency,
+      currency: targetCurrency,
       orderCount: orderAggregate._count._all,
     },
   });
@@ -169,70 +218,95 @@ export async function scheduleEventPayout(eventId: string, input: SchedulePayout
   const { session } = await requireFinancePermission(eventId, "finance.payout.schedule");
   const event = await loadEventFinanceContext(eventId);
 
-  const settlements = await prisma.settlement.findMany({
-    where: {
-      orgId: event.orgId,
-      eventId,
-      status: SettlementStatus.READY,
-      payoutId: null,
-      ...(parsedInput.settlementIds
-        ? {
-            id: {
-              in: parsedInput.settlementIds,
-            },
-          }
-        : {}),
-    },
-    orderBy: {
-      createdAt: "asc",
-    },
-  });
+  const payoutResult = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
 
-  if (settlements.length === 0) {
-    throw new TicketingDomainError(
-      409,
-      "INVALID_STATE",
-      "No READY settlements available for payout scheduling.",
+    const settlements = await tx.settlement.findMany({
+      where: {
+        orgId: event.orgId,
+        eventId,
+        status: SettlementStatus.READY,
+        payoutId: null,
+        ...(parsedInput.settlementIds
+          ? {
+              id: {
+                in: parsedInput.settlementIds,
+              },
+            }
+          : {}),
+      },
+      orderBy: {
+        createdAt: "asc",
+      },
+    });
+
+    if (settlements.length === 0) {
+      throw new TicketingDomainError(
+        409,
+        "INVALID_STATE",
+        "No READY settlements available for payout scheduling.",
+      );
+    }
+
+    if (
+      parsedInput.settlementIds &&
+      settlements.length !== new Set(parsedInput.settlementIds).size
+    ) {
+      throw new TicketingDomainError(
+        409,
+        "INVALID_STATE",
+        "One or more selected settlements are not READY or already assigned to a payout.",
+      );
+    }
+
+    const batchCurrency = assertSingleCurrency(
+      settlements.map((settlement) => settlement.currency),
+      "Payout batch",
+      event.organization.defaultCurrency,
     );
-  }
 
-  const currencySet = new Set(settlements.map((settlement) => settlement.currency));
-
-  if (currencySet.size > 1) {
-    throw new TicketingDomainError(
-      422,
-      "UNPROCESSABLE_TICKETING",
-      "All settlements in a payout batch must share the same currency.",
+    const amount = roundCurrency(
+      settlements.reduce((sum, settlement) => sum + toDecimalNumber(settlement.netAmount), 0),
     );
-  }
 
-  const amount = roundCurrency(
-    settlements.reduce((sum, settlement) => sum + toDecimalNumber(settlement.netAmount), 0),
-  );
-
-  const payout = await prisma.$transaction(async (tx) => {
     const createdPayout = await tx.payout.create({
       data: {
         orgId: event.orgId,
         amount,
-        currency: settlements[0].currency,
+        currency: batchCurrency,
         status: PayoutStatus.SCHEDULED,
         reference: parsedInput.reference,
       },
     });
 
-    await tx.settlement.updateMany({
+    const claimed = await tx.settlement.updateMany({
       where: {
         id: {
           in: settlements.map((settlement) => settlement.id),
         },
+        orgId: event.orgId,
+        eventId,
+        status: SettlementStatus.READY,
+        payoutId: null,
       },
       data: {
         payoutId: createdPayout.id,
       },
     });
 
-    return createdPayout;
+    if (claimed.count !== settlements.length) {
+      throw new TicketingDomainError(
+        409,
+        "INVALID_STATE",
+        "Concurrent payout scheduling modified one or more settlements; retry batch.",
+      );
+    }
+
+    return {
+      payout: createdPayout,
+      settlements,
+      amount,
+    };
   });
 
   await writeAuditEvent({
@@ -241,19 +315,19 @@ export async function scheduleEventPayout(eventId: string, input: SchedulePayout
     scopeType: ScopeType.EVENT,
     scopeId: eventId,
     targetType: "Payout",
-    targetId: payout.id,
+    targetId: payoutResult.payout.id,
     newValue: {
-      settlementIds: settlements.map((settlement) => settlement.id),
-      settlementCount: settlements.length,
-      amount,
-      currency: payout.currency,
-      reference: payout.reference,
+      settlementIds: payoutResult.settlements.map((settlement) => settlement.id),
+      settlementCount: payoutResult.settlements.length,
+      amount: payoutResult.amount,
+      currency: payoutResult.payout.currency,
+      reference: payoutResult.payout.reference,
     },
   });
 
   return {
-    payout,
-    settlements,
+    payout: payoutResult.payout,
+    settlements: payoutResult.settlements,
   };
 }
 
@@ -386,29 +460,33 @@ export async function getFinancialReconciliationReport(
   const periodEnd = parsedInput.periodEnd ?? now();
   assertValidPeriod(periodStart, periodEnd);
 
+  const currencyFilter = parsedInput.currency
+    ? normalizeCurrencyCode(parsedInput.currency, event.organization.defaultCurrency)
+    : undefined;
+
   const periodFilter = {
     gte: periodStart,
     lte: periodEnd,
   };
 
   const [
-    completedOrderAggregate,
-    capturedPaymentAggregate,
-    failedPaymentCount,
-    completedRefundAggregate,
-    settlements,
-    payouts,
+    orderGroups,
+    capturedPaymentGroups,
+    failedPaymentGroups,
+    refundGroups,
+    settlementGroups,
+    payoutGroups,
     disputesByStatus,
   ] = await Promise.all([
-    prisma.order.aggregate({
+    prisma.order.groupBy({
+      by: ["currency"],
       where: {
         eventId,
         status: OrderStatus.COMPLETED,
         completedAt: periodFilter,
+        ...(currencyFilter ? { currency: currencyFilter } : {}),
       },
-      _count: {
-        _all: true,
-      },
+      _count: { _all: true },
       _sum: {
         subtotalAmount: true,
         taxAmount: true,
@@ -417,78 +495,63 @@ export async function getFinancialReconciliationReport(
         totalAmount: true,
       },
     }),
-    prisma.paymentAttempt.aggregate({
+    prisma.paymentAttempt.groupBy({
+      by: ["currency"],
       where: {
-        order: {
-          eventId,
-        },
+        order: { eventId },
         status: {
           in: [PaymentAttemptStatus.CAPTURED, PaymentAttemptStatus.REFUNDED],
         },
         updatedAt: periodFilter,
+        ...(currencyFilter ? { currency: currencyFilter } : {}),
       },
-      _count: {
-        _all: true,
-      },
-      _sum: {
-        amount: true,
-      },
+      _count: { _all: true },
+      _sum: { amount: true },
     }),
-    prisma.paymentAttempt.count({
+    prisma.paymentAttempt.groupBy({
+      by: ["currency"],
       where: {
-        order: {
-          eventId,
-        },
+        order: { eventId },
         status: PaymentAttemptStatus.FAILED,
         updatedAt: periodFilter,
+        ...(currencyFilter ? { currency: currencyFilter } : {}),
       },
+      _count: { _all: true },
     }),
-    prisma.refund.aggregate({
+    prisma.refund.groupBy({
+      by: ["currency"],
       where: {
-        order: {
-          eventId,
-        },
+        order: { eventId },
         status: RefundStatus.COMPLETED,
         completedAt: periodFilter,
+        ...(currencyFilter ? { currency: currencyFilter } : {}),
       },
-      _count: {
-        _all: true,
-      },
-      _sum: {
-        amount: true,
-      },
+      _count: { _all: true },
+      _sum: { amount: true },
     }),
-    prisma.settlement.findMany({
+    prisma.settlement.groupBy({
+      by: ["currency", "status"],
       where: {
         eventId,
-        periodStart: {
-          gte: periodStart,
-        },
-        periodEnd: {
-          lte: periodEnd,
-        },
+        periodStart: { gte: periodStart },
+        periodEnd: { lte: periodEnd },
+        ...(currencyFilter ? { currency: currencyFilter } : {}),
       },
-      select: {
-        id: true,
-        status: true,
-        netAmount: true,
-      },
+      _count: { _all: true },
+      _sum: { netAmount: true },
     }),
-    prisma.payout.findMany({
+    prisma.payout.groupBy({
+      by: ["currency", "status"],
       where: {
         orgId: event.orgId,
         settlements: {
-          some: {
-            eventId,
-          },
+          some: { eventId },
         },
         createdAt: periodFilter,
+        ...(currencyFilter ? { currency: currencyFilter } : {}),
       },
-      select: {
-        id: true,
-        status: true,
-        amount: true,
-      },
+      _count: { _all: true },
+      _sum: { amount: true },
     }),
     prisma.riskCase.groupBy({
       by: ["status"],
@@ -497,95 +560,192 @@ export async function getFinancialReconciliationReport(
         source: "PAYMENT_DISPUTE",
         createdAt: periodFilter,
       },
-      _count: {
-        _all: true,
-      },
+      _count: { _all: true },
     }),
   ]);
 
-  const completedOrderTotals = {
-    subtotal: roundCurrency(toDecimalNumber(completedOrderAggregate._sum.subtotalAmount)),
-    tax: roundCurrency(toDecimalNumber(completedOrderAggregate._sum.taxAmount)),
-    fee: roundCurrency(toDecimalNumber(completedOrderAggregate._sum.feeAmount)),
-    discount: roundCurrency(toDecimalNumber(completedOrderAggregate._sum.discountAmount)),
-    total: roundCurrency(toDecimalNumber(completedOrderAggregate._sum.totalAmount)),
+  const currencySet = new Set<string>();
+  const registerCurrency = (raw: string | null | undefined) => {
+    currencySet.add(normalizeCurrencyCode(raw, event.organization.defaultCurrency));
   };
-  const capturedPaymentAmount = roundCurrency(toDecimalNumber(capturedPaymentAggregate._sum.amount));
-  const completedRefundAmount = roundCurrency(toDecimalNumber(completedRefundAggregate._sum.amount));
 
-  const settlementStatusBreakdown = settlements.reduce<Record<string, number>>(
-    (acc, settlement) => {
-      const key = settlement.status;
-      acc[key] = (acc[key] ?? 0) + 1;
-      return acc;
-    },
-    {},
-  );
-  const payoutStatusBreakdown = payouts.reduce<Record<string, number>>((acc, payout) => {
-    const key = payout.status;
-    acc[key] = (acc[key] ?? 0) + 1;
-    return acc;
-  }, {});
+  orderGroups.forEach((row) => registerCurrency(row.currency));
+  capturedPaymentGroups.forEach((row) => registerCurrency(row.currency));
+  failedPaymentGroups.forEach((row) => registerCurrency(row.currency));
+  refundGroups.forEach((row) => registerCurrency(row.currency));
+  settlementGroups.forEach((row) => registerCurrency(row.currency));
+  payoutGroups.forEach((row) => registerCurrency(row.currency));
+
+  if (currencyFilter) {
+    currencySet.add(currencyFilter);
+  }
+
+  const currencies = Array.from(currencySet).sort();
+
+  const byCurrency: CurrencyReconciliationBreakdown[] = currencies.map((code) => {
+    const orderRow = orderGroups.find(
+      (row) => normalizeCurrencyCode(row.currency) === code,
+    );
+    const capturedRow = capturedPaymentGroups.find(
+      (row) => normalizeCurrencyCode(row.currency) === code,
+    );
+    const failedRow = failedPaymentGroups.find(
+      (row) => normalizeCurrencyCode(row.currency) === code,
+    );
+    const refundRow = refundGroups.find(
+      (row) => normalizeCurrencyCode(row.currency) === code,
+    );
+    const settlementRows = settlementGroups.filter(
+      (row) => normalizeCurrencyCode(row.currency) === code,
+    );
+    const payoutRows = payoutGroups.filter(
+      (row) => normalizeCurrencyCode(row.currency) === code,
+    );
+
+    const completedOrderTotals = {
+      subtotal: roundCurrency(toDecimalNumber(orderRow?._sum.subtotalAmount)),
+      tax: roundCurrency(toDecimalNumber(orderRow?._sum.taxAmount)),
+      fee: roundCurrency(toDecimalNumber(orderRow?._sum.feeAmount)),
+      discount: roundCurrency(toDecimalNumber(orderRow?._sum.discountAmount)),
+      total: roundCurrency(toDecimalNumber(orderRow?._sum.totalAmount)),
+    };
+    const capturedPaymentAmount = roundCurrency(
+      toDecimalNumber(capturedRow?._sum.amount),
+    );
+    const completedRefundAmount = roundCurrency(
+      toDecimalNumber(refundRow?._sum.amount),
+    );
+
+    const settlementByStatus: Record<string, number> = {};
+    let settlementCount = 0;
+    let settlementNetAmount = 0;
+    for (const row of settlementRows) {
+      settlementByStatus[row.status] = (settlementByStatus[row.status] ?? 0) + row._count._all;
+      settlementCount += row._count._all;
+      settlementNetAmount = roundCurrency(
+        settlementNetAmount + toDecimalNumber(row._sum.netAmount),
+      );
+    }
+
+    const payoutByStatus: Record<string, number> = {};
+    let payoutCount = 0;
+    let payoutAmount = 0;
+    for (const row of payoutRows) {
+      payoutByStatus[row.status] = (payoutByStatus[row.status] ?? 0) + row._count._all;
+      payoutCount += row._count._all;
+      payoutAmount = roundCurrency(payoutAmount + toDecimalNumber(row._sum.amount));
+    }
+
+    const expectedNetFromOrders = roundCurrency(
+      completedOrderTotals.total -
+        completedOrderTotals.tax -
+        completedOrderTotals.fee -
+        completedRefundAmount,
+    );
+    const variance = roundCurrency(expectedNetFromOrders - settlementNetAmount);
+
+    return {
+      currency: code,
+      orders: {
+        completedCount: orderRow?._count._all ?? 0,
+        subtotalAmount: completedOrderTotals.subtotal,
+        taxAmount: completedOrderTotals.tax,
+        feeAmount: completedOrderTotals.fee,
+        discountAmount: completedOrderTotals.discount,
+        totalAmount: completedOrderTotals.total,
+      },
+      payments: {
+        capturedCount: capturedRow?._count._all ?? 0,
+        capturedAmount: capturedPaymentAmount,
+        failedCount: failedRow?._count._all ?? 0,
+      },
+      refunds: {
+        completedCount: refundRow?._count._all ?? 0,
+        completedAmount: completedRefundAmount,
+      },
+      settlements: {
+        count: settlementCount,
+        netAmount: settlementNetAmount,
+        byStatus: settlementByStatus,
+      },
+      payouts: {
+        count: payoutCount,
+        amount: payoutAmount,
+        byStatus: payoutByStatus,
+      },
+      reconciliation: {
+        expectedNetFromOrders,
+        settlementNetRecorded: settlementNetAmount,
+        variance,
+      },
+    };
+  });
+
   const disputeStatusBreakdown = disputesByStatus.reduce<Record<string, number>>((acc, item) => {
     const key = item.status;
     acc[key] = item._count._all;
     return acc;
   }, {});
 
-  const settlementNetAmount = roundCurrency(
-    settlements.reduce((sum, settlement) => sum + toDecimalNumber(settlement.netAmount), 0),
-  );
-  const payoutAmount = roundCurrency(
-    payouts.reduce((sum, payout) => sum + toDecimalNumber(payout.amount), 0),
-  );
+  const isMultiCurrency = byCurrency.length > 1;
+  const primary = byCurrency[0];
+  const singleOrFiltered = !isMultiCurrency && primary ? primary : undefined;
 
-  const expectedNetFromOrders = roundCurrency(
-    completedOrderTotals.total -
-      completedOrderTotals.tax -
-      completedOrderTotals.fee -
-      completedRefundAmount,
-  );
-  const variance = roundCurrency(expectedNetFromOrders - settlementNetAmount);
+  const totalSettlementStatus = settlementGroups.reduce<Record<string, number>>((acc, row) => {
+    acc[row.status] = (acc[row.status] ?? 0) + row._count._all;
+    return acc;
+  }, {});
+
+  const totalPayoutStatus = payoutGroups.reduce<Record<string, number>>((acc, row) => {
+    acc[row.status] = (acc[row.status] ?? 0) + row._count._all;
+    return acc;
+  }, {});
 
   return {
     eventId,
     periodStart: periodStart.toISOString(),
     periodEnd: periodEnd.toISOString(),
-    orders: {
-      completedCount: completedOrderAggregate._count._all,
-      subtotalAmount: completedOrderTotals.subtotal,
-      taxAmount: completedOrderTotals.tax,
-      feeAmount: completedOrderTotals.fee,
-      discountAmount: completedOrderTotals.discount,
-      totalAmount: completedOrderTotals.total,
+    currency: isMultiCurrency
+      ? null
+      : (primary?.currency ?? normalizeCurrencyCode(event.organization.defaultCurrency)),
+    currencies,
+    isMultiCurrency,
+    byCurrency,
+    orders: singleOrFiltered?.orders ?? {
+      completedCount: byCurrency.reduce((sum, b) => sum + b.orders.completedCount, 0),
+      subtotalAmount: 0,
+      taxAmount: 0,
+      feeAmount: 0,
+      discountAmount: 0,
+      totalAmount: 0,
     },
-    payments: {
-      capturedCount: capturedPaymentAggregate._count._all,
-      capturedAmount: capturedPaymentAmount,
-      failedCount: failedPaymentCount,
+    payments: singleOrFiltered?.payments ?? {
+      capturedCount: byCurrency.reduce((sum, b) => sum + b.payments.capturedCount, 0),
+      capturedAmount: 0,
+      failedCount: byCurrency.reduce((sum, b) => sum + b.payments.failedCount, 0),
     },
-    refunds: {
-      completedCount: completedRefundAggregate._count._all,
-      completedAmount: completedRefundAmount,
+    refunds: singleOrFiltered?.refunds ?? {
+      completedCount: byCurrency.reduce((sum, b) => sum + b.refunds.completedCount, 0),
+      completedAmount: 0,
     },
-    settlements: {
-      count: settlements.length,
-      netAmount: settlementNetAmount,
-      byStatus: settlementStatusBreakdown,
+    settlements: singleOrFiltered?.settlements ?? {
+      count: byCurrency.reduce((sum, b) => sum + b.settlements.count, 0),
+      netAmount: 0,
+      byStatus: totalSettlementStatus,
     },
-    payouts: {
-      count: payouts.length,
-      amount: payoutAmount,
-      byStatus: payoutStatusBreakdown,
+    payouts: singleOrFiltered?.payouts ?? {
+      count: byCurrency.reduce((sum, b) => sum + b.payouts.count, 0),
+      amount: 0,
+      byStatus: totalPayoutStatus,
     },
     disputes: {
       count: disputesByStatus.reduce((sum, item) => sum + item._count._all, 0),
       byStatus: disputeStatusBreakdown,
     },
-    reconciliation: {
-      expectedNetFromOrders,
-      settlementNetRecorded: settlementNetAmount,
-      variance,
+    reconciliation: singleOrFiltered?.reconciliation ?? {
+      expectedNetFromOrders: 0,
+      settlementNetRecorded: 0,
+      variance: 0,
     },
   };
 }

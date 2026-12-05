@@ -2,14 +2,25 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
+import {
+  CheckCircle2,
+  Clock3,
+  CreditCard,
+  RefreshCw,
+  ShieldCheck,
+  Ticket,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import type {
+  PaymentProviderAvailability,
+  PaymentProviderId,
+} from "@/domains/payments/providers/types";
 
 type TicketClassOption = {
   id: string;
@@ -39,6 +50,7 @@ type OrderSummary = {
 type PaymentSummary = {
   id: string;
   status: string;
+  provider?: string;
   checkoutUrl: string | null;
 };
 
@@ -49,6 +61,7 @@ type PaymentStatusSnapshot = {
   currency: string;
   paymentAttemptId?: string;
   paymentAttemptStatus?: string;
+  paymentProvider?: string;
   checkoutUrl?: string;
   isFinal: boolean;
 };
@@ -58,6 +71,13 @@ type CheckoutFlowProps = {
   eventTitle: string;
   ticketClasses: TicketClassOption[];
   initialReservation?: ReservationSummary | null;
+  initialTicketClassId?: string;
+  initialQuantity?: number;
+  availableProviders?: PaymentProviderAvailability[];
+  userDefaults?: {
+    name?: string;
+    email?: string;
+  };
 };
 
 type ApiErrorShape = {
@@ -74,6 +94,7 @@ const checkoutSchema = z.object({
   buyerName: z.string().trim().min(2, "Buyer name must contain at least 2 characters."),
   buyerEmail: z.string().email("Enter a valid buyer email address."),
   buyerPhone: z.string().trim().max(40).optional(),
+  promoCode: z.string().trim().max(40).optional(),
 });
 
 type ReserveFormValues = z.infer<typeof reserveSchema>;
@@ -135,15 +156,25 @@ function toAmount(value: unknown) {
 }
 
 function formatMoney(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
 }
 
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString();
+function formatCountdown(expiresAtIso: string, nowMs: number) {
+  const diffSeconds = Math.max(
+    0,
+    Math.floor((new Date(expiresAtIso).getTime() - nowMs) / 1000),
+  );
+  const mins = Math.floor(diffSeconds / 60);
+  const secs = diffSeconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 export function CheckoutFlow({
@@ -151,33 +182,85 @@ export function CheckoutFlow({
   eventTitle,
   ticketClasses,
   initialReservation = null,
+  initialTicketClassId,
+  initialQuantity = 1,
+  availableProviders = [],
+  userDefaults,
 }: CheckoutFlowProps) {
   const [reservation, setReservation] = useState<ReservationSummary | null>(initialReservation);
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [payment, setPayment] = useState<PaymentSummary | null>(null);
   const [isStatusSyncing, setIsStatusSyncing] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const defaultProvider = useMemo<PaymentProviderId>(() => {
+    const configured = availableProviders.find((item) => item.configured);
+    return configured?.id ?? "CHAPA";
+  }, [availableProviders]);
+  const [selectedProvider, setSelectedProvider] = useState<PaymentProviderId>(defaultProvider);
+
+  useEffect(() => {
+    if (!reservation) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [reservation]);
 
   const ticketClassLookup = useMemo(
     () => new Map(ticketClasses.map((ticketClass) => [ticketClass.id, ticketClass])),
     [ticketClasses],
   );
 
+  const resolvedDefaultTierId = useMemo(() => {
+    if (initialTicketClassId && ticketClassLookup.has(initialTicketClassId)) {
+      return initialTicketClassId;
+    }
+    const reservedId = initialReservation?.items[0]?.ticketClassId;
+    if (reservedId && ticketClassLookup.has(reservedId)) {
+      return reservedId;
+    }
+    return ticketClasses[0]?.id ?? "";
+  }, [initialTicketClassId, initialReservation, ticketClassLookup, ticketClasses]);
+
+  const resolvedDefaultQuantity = useMemo(() => {
+    if (Number.isInteger(initialQuantity) && initialQuantity >= 1 && initialQuantity <= 10) {
+      return initialQuantity;
+    }
+    return initialReservation?.items[0]?.quantity ?? 1;
+  }, [initialQuantity, initialReservation]);
+
   const reserveForm = useForm<ReserveFormValues>({
     resolver: zodResolver(reserveSchema),
     defaultValues: {
-      ticketClassId: ticketClasses[0]?.id ?? "",
-      quantity: 1,
+      ticketClassId: resolvedDefaultTierId,
+      quantity: resolvedDefaultQuantity,
     },
   });
 
   const checkoutForm = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
-      buyerName: "",
-      buyerEmail: "",
+      buyerName: userDefaults?.name ?? "",
+      buyerEmail: userDefaults?.email ?? "",
       buyerPhone: "",
+      promoCode: "",
     },
   });
+
+  const watchedTierId = useWatch({
+    control: reserveForm.control,
+    name: "ticketClassId",
+  });
+  const watchedQty = useWatch({
+    control: reserveForm.control,
+    name: "quantity",
+  });
+
+  const activeTier = ticketClassLookup.get(watchedTierId) ?? ticketClasses[0];
+  const qtyNum = Number.isFinite(watchedQty) ? Math.max(1, watchedQty) : 1;
+  const estSubtotal = activeTier ? activeTier.price * qtyNum : 0;
+  const estFee = estSubtotal > 0 ? Math.round(estSubtotal * 0.03 * 100) / 100 : 0;
+  const estTotal = Math.max(0, estSubtotal + estFee);
+  const activeCurrency = activeTier?.currency ?? order?.currency ?? "ETB";
 
   const reserveMutation = useMutation({
     mutationFn: async (values: ReserveFormValues) => {
@@ -210,7 +293,7 @@ export function CheckoutFlow({
       });
       setOrder(null);
       setPayment(null);
-      toast.success("Reservation created.");
+      toast.success("Inventory reserved for 15 minutes.");
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Failed to create reservation.");
@@ -246,6 +329,7 @@ export function CheckoutFlow({
           phoneNumber: values.buyerPhone || undefined,
         },
         attendees,
+        promoCode: values.promoCode || undefined,
         checkoutSessionFingerprint: crypto.randomUUID(),
       });
 
@@ -259,7 +343,7 @@ export function CheckoutFlow({
         currency: nextOrder.currency,
       });
       setPayment(null);
-      toast.success("Order created. Initialize payment to continue.");
+      toast.success("Order locked. Select payment provider to finish.");
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Failed to create order.");
@@ -283,11 +367,13 @@ export function CheckoutFlow({
         paymentAttempt: {
           id: string;
           status: string;
+          provider?: string;
           checkoutUrl?: string | null;
           checkout_url?: string | null;
         };
       }>(`/api/events/${eventId}/orders/${order.id}/payments/initialize`, {
         idempotencyKey: crypto.randomUUID(),
+        provider: selectedProvider,
         returnUrl,
       });
 
@@ -297,14 +383,20 @@ export function CheckoutFlow({
       return {
         id: response.paymentAttempt.id,
         status: response.paymentAttempt.status,
+        provider: response.paymentAttempt.provider,
         checkoutUrl,
       };
     },
     onSuccess: (nextPayment) => {
       setPayment(nextPayment);
 
+      if (nextPayment.status === "CAPTURED") {
+        toast.success("Free ticket confirmed and issued to your passbook.");
+        return;
+      }
+
       if (nextPayment.checkoutUrl) {
-        toast.success("Payment initialized. Redirecting to Chapa checkout...");
+        toast.success(`Redirecting to ${nextPayment.provider ?? selectedProvider} checkout...`);
         window.location.assign(nextPayment.checkoutUrl);
       } else {
         toast.error("Payment was initialized but no checkout URL was returned.");
@@ -337,6 +429,7 @@ export function CheckoutFlow({
           setPayment({
             id: snapshot.paymentAttemptId,
             status: snapshot.paymentAttemptStatus ?? "UNKNOWN",
+            provider: snapshot.paymentProvider,
             checkoutUrl: snapshot.checkoutUrl ?? null,
           });
         } else {
@@ -379,13 +472,13 @@ export function CheckoutFlow({
       return;
     }
 
-    const hasChapaReturnSignal =
+    const hasGatewayReturnSignal =
       Boolean(params.get("trx_ref")) ||
       Boolean(params.get("tx_ref")) ||
       Boolean(params.get("ref_id")) ||
       Boolean(params.get("status"));
 
-    if (!hasChapaReturnSignal) {
+    if (!hasGatewayReturnSignal) {
       return;
     }
 
@@ -431,58 +524,62 @@ export function CheckoutFlow({
     };
   }, [refreshPaymentStatus]);
 
-  const reservationTotal = reservation
+  const reservationTotalQty = reservation
     ? reservation.items.reduce((sum, item) => sum + item.quantity, 0)
     : 0;
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Checkout for {eventTitle}</CardTitle>
-          <CardDescription>
-            Follow the sequence: reserve tickets, create order, then initialize payment.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border border-gray-200 px-3 py-2 text-sm">
-              <p className="text-xs uppercase tracking-[0.12em] text-gray-500">Step 1</p>
-              <p className="mt-1 font-medium">Reservation</p>
-              <p className="text-xs text-gray-500">{reservation ? "Completed" : "Pending"}</p>
-            </div>
-            <div className="rounded-lg border border-gray-200 px-3 py-2 text-sm">
-              <p className="text-xs uppercase tracking-[0.12em] text-gray-500">Step 2</p>
-              <p className="mt-1 font-medium">Order</p>
-              <p className="text-xs text-gray-500">{order ? "Completed" : "Pending"}</p>
-            </div>
-            <div className="rounded-lg border border-gray-200 px-3 py-2 text-sm">
-              <p className="text-xs uppercase tracking-[0.12em] text-gray-500">Step 3</p>
-              <p className="mt-1 font-medium">Payment</p>
-              <p className="text-xs text-gray-500">{payment ? "Initialized" : "Pending"}</p>
+    <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-start">
+      <div className="space-y-6">
+        <div className="grid gap-3 rounded-2xl border border-[#E4E4DE] bg-white p-4 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] px-3.5 py-2.5">
+            <Ticket className={`h-4 w-4 ${reservation ? "text-emerald-600" : "text-[#E24A22]"}`} />
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#575B66]">Step 01</p>
+              <p className="text-sm font-semibold text-[#0B0D11]">
+                {reservation ? "Hold Active" : "Select Tier"}
+              </p>
             </div>
           </div>
-        </CardContent>
-      </Card>
+          <div className="flex items-center gap-3 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] px-3.5 py-2.5">
+            <ShieldCheck className={`h-4 w-4 ${order ? "text-emerald-600" : "text-[#575B66]"}`} />
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#575B66]">Step 02</p>
+              <p className="text-sm font-semibold text-[#0B0D11]">
+                {order ? "Order Locked" : "Attendee Info"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] px-3.5 py-2.5">
+            <CreditCard className={`h-4 w-4 ${payment ? "text-emerald-600" : "text-[#575B66]"}`} />
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#575B66]">Step 03</p>
+              <p className="text-sm font-semibold text-[#0B0D11]">
+                {payment ? payment.status : "Gateway Pay"}
+              </p>
+            </div>
+          </div>
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>1. Reserve Tickets</CardTitle>
-          <CardDescription>
-            Select one ticket class and quantity. Reservation will hold inventory temporarily.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6">
+          <div className="border-b border-[#E4E4DE] pb-4">
+            <h2 className="font-display text-lg font-bold text-[#0B0D11]">1. Reserve Ticket Tier</h2>
+            <p className="mt-1 text-xs text-[#575B66]">
+              Locks inventory atomically while you complete attendee details for {eventTitle}.
+            </p>
+          </div>
+
           <form
-            className="grid gap-4 sm:grid-cols-3"
+            className="mt-5 grid gap-4 sm:grid-cols-3"
             onSubmit={reserveForm.handleSubmit((values) => reserveMutation.mutate(values))}
           >
-            <label className="text-sm font-medium text-gray-900 sm:col-span-2">
-              Ticket class
-              <Select className="mt-1" {...reserveForm.register("ticketClassId")}>
+            <label className="text-sm font-medium text-[#0B0D11] sm:col-span-2">
+              Ticket tier
+              <Select className="mt-1.5" {...reserveForm.register("ticketClassId")}>
                 {ticketClasses.map((ticketClass) => (
                   <option key={ticketClass.id} value={ticketClass.id}>
-                    {ticketClass.name} ({ticketClass.type}) - {formatMoney(ticketClass.price, ticketClass.currency)}
+                    {ticketClass.name} ({ticketClass.type}) —{" "}
+                    {formatMoney(ticketClass.price, ticketClass.currency)}
                   </option>
                 ))}
               </Select>
@@ -493,10 +590,10 @@ export function CheckoutFlow({
               ) : null}
             </label>
 
-            <label className="text-sm font-medium text-gray-900">
+            <label className="text-sm font-medium text-[#0B0D11]">
               Quantity
               <Input
-                className="mt-1"
+                className="mt-1.5 font-mono tabular-nums"
                 type="number"
                 min={1}
                 max={10}
@@ -510,37 +607,32 @@ export function CheckoutFlow({
             </label>
 
             <div className="sm:col-span-3">
-              <Button type="submit" disabled={reserveMutation.isPending}>
-                {reserveMutation.isPending ? "Creating reservation..." : "Create reservation"}
+              <Button
+                type="submit"
+                disabled={reserveMutation.isPending}
+                className="bg-[#0B0D11] text-white hover:bg-[#1E222D]"
+              >
+                {reserveMutation.isPending ? "Locking inventory..." : "Lock reservation"}
               </Button>
             </div>
           </form>
+        </section>
 
-          {reservation ? (
-            <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-500">
-              <p className="font-medium text-gray-900">Reservation {reservation.id}</p>
-              <p className="mt-1">Items reserved: {reservationTotal}</p>
-              <p className="mt-1">Expires at: {formatDateTime(reservation.expiresAt)}</p>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
+        <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6">
+          <div className="border-b border-[#E4E4DE] pb-4">
+            <h2 className="font-display text-lg font-bold text-[#0B0D11]">2. Buyer &amp; Promo Details</h2>
+            <p className="mt-1 text-xs text-[#575B66]">
+              Tickets and digital wallet passes are issued to this attendee profile.
+            </p>
+          </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>2. Create Order</CardTitle>
-          <CardDescription>
-            Submit buyer details and generate an order from your active reservation.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
           <form
-            className="grid gap-4 sm:grid-cols-2"
+            className="mt-5 grid gap-4 sm:grid-cols-2"
             onSubmit={checkoutForm.handleSubmit((values) => checkoutMutation.mutate(values))}
           >
-            <label className="text-sm font-medium text-gray-900">
-              Buyer name
-              <Input className="mt-1" {...checkoutForm.register("buyerName")} />
+            <label className="text-sm font-medium text-[#0B0D11]">
+              Full name
+              <Input className="mt-1.5" placeholder="Abebe Bikila" {...checkoutForm.register("buyerName")} />
               {checkoutForm.formState.errors.buyerName ? (
                 <p className="mt-1 text-xs text-red-600">
                   {checkoutForm.formState.errors.buyerName.message}
@@ -548,9 +640,9 @@ export function CheckoutFlow({
               ) : null}
             </label>
 
-            <label className="text-sm font-medium text-gray-900">
-              Buyer email
-              <Input className="mt-1" type="email" {...checkoutForm.register("buyerEmail")} />
+            <label className="text-sm font-medium text-[#0B0D11]">
+              Email address
+              <Input className="mt-1.5" type="email" placeholder="buyer@example.com" {...checkoutForm.register("buyerEmail")} />
               {checkoutForm.formState.errors.buyerEmail ? (
                 <p className="mt-1 text-xs text-red-600">
                   {checkoutForm.formState.errors.buyerEmail.message}
@@ -558,101 +650,204 @@ export function CheckoutFlow({
               ) : null}
             </label>
 
-            <label className="text-sm font-medium text-gray-900 sm:col-span-2">
-              Buyer phone (optional)
-              <Input className="mt-1" {...checkoutForm.register("buyerPhone")} />
+            <label className="text-sm font-medium text-[#0B0D11]">
+              Phone number (optional)
+              <Input className="mt-1.5" placeholder="+251 9..." {...checkoutForm.register("buyerPhone")} />
+            </label>
+
+            <label className="text-sm font-medium text-[#0B0D11]">
+              Promo code (optional)
+              <Input className="mt-1.5 uppercase" placeholder="PROMO10" {...checkoutForm.register("promoCode")} />
             </label>
 
             <div className="sm:col-span-2">
-              <Button type="submit" disabled={!reservation || checkoutMutation.isPending}>
-                {checkoutMutation.isPending ? "Creating order..." : "Create order"}
+              <Button
+                type="submit"
+                disabled={!reservation || checkoutMutation.isPending}
+                className="bg-[#0B0D11] text-white hover:bg-[#1E222D]"
+              >
+                {checkoutMutation.isPending ? "Generating order..." : "Confirm order totals"}
               </Button>
             </div>
           </form>
+        </section>
 
-          {order ? (
-            <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-500">
-              <p className="font-medium text-gray-900">Order {order.id}</p>
-              <p className="mt-1">Status: {order.status}</p>
-              <p className="mt-1">Total: {formatMoney(order.totalAmount, order.currency)}</p>
+        <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6">
+          <div className="border-b border-[#E4E4DE] pb-4">
+            <h2 className="font-display text-lg font-bold text-[#0B0D11]">3. Payment Gateway</h2>
+            <p className="mt-1 text-xs text-[#575B66]">
+              Choose an Ethiopian or international payment provider configured for this environment.
+            </p>
+          </div>
+
+          {availableProviders.length > 0 ? (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {availableProviders.map((provider) => {
+                const isSelected = selectedProvider === provider.id;
+                const currencySupported = provider.supportedCurrencies.includes(
+                  activeCurrency.toUpperCase(),
+                );
+                const disabled = !provider.configured || !currencySupported;
+
+                return (
+                  <button
+                    key={provider.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => setSelectedProvider(provider.id)}
+                    className={`rounded-xl border p-3.5 text-left transition-colors ${
+                      isSelected
+                        ? "border-[#0B0D11] bg-[#F8F8F6]"
+                        : "border-[#E4E4DE] bg-white hover:border-[#0B0D11]/30"
+                    } ${disabled ? "cursor-not-allowed opacity-55" : ""}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-sm font-bold text-[#0B0D11]">
+                        {provider.label}
+                      </span>
+                      <span className="font-mono text-[10px] uppercase text-[#575B66]">
+                        {provider.configured
+                          ? currencySupported
+                            ? provider.supportedCurrencies.join("/")
+                            : `${activeCurrency} unsupported`
+                          : "Unconfigured"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#575B66]">
+                      {provider.configured
+                        ? provider.description
+                        : `Requires: ${provider.missingEnvKeys.join(", ")}`}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           ) : null}
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>3. Initialize Payment</CardTitle>
-          <CardDescription>
-            Initialize provider checkout for the order and get redirected to Chapa immediately.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Button onClick={() => initializePaymentMutation.mutate()} disabled={!order || initializePaymentMutation.isPending}>
-            {initializePaymentMutation.isPending ? "Initializing payment..." : "Initialize payment"}
-          </Button>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Button
+              onClick={() => initializePaymentMutation.mutate()}
+              disabled={!order || initializePaymentMutation.isPending}
+              className="bg-[#E24A22] text-white hover:bg-[#C43A16]"
+            >
+              {initializePaymentMutation.isPending
+                ? "Initializing payment..."
+                : order && order.totalAmount === 0
+                  ? "Confirm Free Tickets"
+                  : `Pay with ${selectedProvider.replace("_", " ")}`}
+            </Button>
+
+            {order ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void refreshPaymentStatus(order.id)}
+                disabled={isStatusSyncing}
+              >
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isStatusSyncing ? "animate-spin" : ""}`} />
+                {isStatusSyncing ? "Syncing..." : "Sync Status"}
+              </Button>
+            ) : null}
+          </div>
 
           {payment ? (
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-500">
-              <p className="font-medium text-gray-900">Payment attempt {payment.id}</p>
-              <p className="mt-1">Status: {payment.status}</p>
-              <div className="mt-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    if (!order) {
-                      return;
-                    }
-
-                    void refreshPaymentStatus(order.id);
-                  }}
-                  disabled={!order || isStatusSyncing}
-                >
-                  {isStatusSyncing ? "Refreshing status..." : "Refresh payment status"}
-                </Button>
+            <div className="mt-4 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-4 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-[#0B0D11]">
+                  Attempt {payment.id.slice(0, 12)}... ({payment.provider ?? selectedProvider})
+                </span>
+                <span className="font-mono text-xs font-semibold text-[#E24A22]">
+                  {payment.status}
+                </span>
               </div>
               {payment.checkoutUrl ? (
                 <a
                   href={payment.checkoutUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-2 inline-block font-medium text-orange-500"
+                  className="mt-2 inline-block text-xs font-semibold text-[#E24A22] underline underline-offset-4"
                 >
-                  If redirect did not start, continue to payment provider
+                  Open hosted payment page →
                 </a>
-              ) : (
-                <p className="mt-2">No checkout URL was returned for this attempt.</p>
-              )}
+              ) : null}
             </div>
           ) : null}
-        </CardContent>
-      </Card>
+        </section>
+      </div>
 
-      {reservation ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Reservation Summary</CardTitle>
-            <CardDescription>Current held inventory for this checkout session.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2 text-sm text-gray-500">
-              {reservation.items.map((item) => {
-                const ticketClass = ticketClassLookup.get(item.ticketClassId);
+      <aside className="sticky top-24 space-y-4 rounded-2xl border border-[#E4E4DE] bg-white p-6">
+        <div className="flex items-center justify-between border-b border-[#E4E4DE] pb-4">
+          <h2 className="font-display text-base font-bold text-[#0B0D11]">Order Summary</h2>
+          {reservation ? (
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#E24A22] tabular-nums">
+              <Clock3 className="h-3.5 w-3.5" />
+              {formatCountdown(reservation.expiresAt, nowMs)}
+            </span>
+          ) : null}
+        </div>
 
-                return (
-                  <li key={`${item.ticketClassId}:${item.quantity}`} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
-                    <span>
-                      {ticketClass?.name ?? "Ticket class"} ({ticketClass?.type ?? "N/A"})
-                    </span>
-                    <span className="font-medium text-gray-900">x{item.quantity}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
-      ) : null}
+        <div className="space-y-2.5 text-sm">
+          {reservation ? (
+            reservation.items.map((item) => {
+              const tc = ticketClassLookup.get(item.ticketClassId);
+              return (
+                <div
+                  key={`${item.ticketClassId}:${item.quantity}`}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span className="text-[#575B66]">
+                    {tc?.name ?? "Ticket"} <span className="font-mono">x{item.quantity}</span>
+                  </span>
+                  <span className="font-mono font-medium text-[#0B0D11] tabular-nums">
+                    {tc ? formatMoney(tc.price * item.quantity, tc.currency) : "--"}
+                  </span>
+                </div>
+              );
+            })
+          ) : activeTier ? (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#575B66]">
+                {activeTier.name} <span className="font-mono">x{qtyNum}</span>
+              </span>
+              <span className="font-mono font-medium text-[#0B0D11] tabular-nums">
+                {formatMoney(estSubtotal, activeTier.currency)}
+              </span>
+            </div>
+          ) : null}
+
+          <div className="flex items-center justify-between text-xs text-[#575B66]">
+            <span>Platform service fee (3%)</span>
+            <span className="font-mono tabular-nums">
+              {formatMoney(estFee, activeCurrency)}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[#E4E4DE] pt-3">
+            <span className="font-display text-sm font-bold text-[#0B0D11]">
+              {order ? "Locked Total" : "Estimated Total"}
+            </span>
+            <span className="font-mono text-lg font-bold text-[#0B0D11] tabular-nums">
+              {order
+                ? formatMoney(order.totalAmount, order.currency)
+                : formatMoney(estTotal, activeCurrency)}
+            </span>
+          </div>
+        </div>
+
+        {reservation ? (
+          <div className="rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-3 text-xs text-[#575B66]">
+            <p className="flex items-center gap-1.5 font-medium text-[#0B0D11]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              {reservationTotalQty} {reservationTotalQty === 1 ? "seat" : "seats"} held
+            </p>
+            <p className="mt-1 font-mono text-[11px]">ID: {reservation.id}</p>
+          </div>
+        ) : (
+          <p className="text-xs text-[#575B66]">
+            Lock your reservation in Step 1 to freeze inventory and proceed to checkout.
+          </p>
+        )}
+      </aside>
     </div>
   );
 }

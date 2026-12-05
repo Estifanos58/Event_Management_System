@@ -1,13 +1,15 @@
 import { env } from "@/core/env";
+import { verifyChapaPayloadSignature } from "@/core/chapa/signature";
 import { runApiWithObservability } from "@/core/observability/http";
 import { enforceApiRateLimit } from "@/core/security/rate-limit";
+import { assertWebhookReplayProtection } from "@/core/security/webhook-replay";
 import { toIntegrationErrorResponse } from "@/domains/integrations/errors";
 import {
   ingestInboundProviderCallback,
   markInboundProviderEventFailed,
   markInboundProviderEventProcessed,
 } from "@/domains/integrations/service";
-import { assertWebhookReplayProtection } from "@/core/security/webhook-replay";
+import { getPaymentProviderAdapter } from "@/domains/payments/providers/registry";
 import { toTicketingErrorResponse } from "@/domains/ticketing/errors";
 import { processChapaWebhook } from "@/domains/ticketing/service";
 
@@ -31,22 +33,48 @@ export async function POST(request: Request) {
         request.headers.get("x-webhook-signature");
       const rawBody = await request.text();
 
+      if (!rawBody || !verifyChapaPayloadSignature({ rawBody, signature })) {
+        return Response.json(
+          {
+            error: "Chapa webhook signature verification failed.",
+            code: "INVALID_SIGNATURE",
+          },
+          { status: 401 },
+        );
+      }
+
+      let body: unknown;
+      try {
+        body = JSON.parse(rawBody) as unknown;
+      } catch {
+        return Response.json(
+          {
+            error: "Webhook request body must be valid JSON.",
+            code: "BAD_REQUEST",
+          },
+          { status: 400 },
+        );
+      }
+
+      const adapter = getPaymentProviderAdapter("CHAPA");
+      const extracted = adapter.extractWebhookPayload(body);
+
       await assertWebhookReplayProtection({
         providerType: "PAYMENT",
         provider: "CHAPA",
         headers: request.headers,
-        rawBody: rawBody || "{}",
+        rawBody,
         signature: signature ?? undefined,
+        providerEventId: extracted?.providerEventId,
       });
-
-      const body = rawBody ? ((JSON.parse(rawBody) as unknown) ?? {}) : {};
 
       const ingestResult = await ingestInboundProviderCallback({
         providerType: "PAYMENT",
         provider: "CHAPA",
         signature: signature ?? undefined,
-        rawBody: rawBody || "{}",
+        rawBody,
         payload: body,
+        providerEventId: extracted?.providerEventId,
       });
 
       if (!ingestResult.shouldProcess) {
@@ -63,8 +91,8 @@ export async function POST(request: Request) {
 
       try {
         result = await processChapaWebhook(signature, body, {
-          skipSignatureVerification: true,
-          rawBody: rawBody || "{}",
+          rawBody,
+          propagateTransientErrors: true,
         });
       } catch (error) {
         await markInboundProviderEventFailed(

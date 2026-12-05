@@ -6,6 +6,7 @@ import {
   buildEventFeedbackState,
   getEventReputationSnapshot,
 } from "@/domains/discovery/feedback";
+import { parseVenueLayout } from "@/domains/events/venue-layout";
 import {
   computePlatformScore,
   expandSearchTerms,
@@ -242,6 +243,7 @@ export async function getDiscoverableEventDetail(
     venueName: event.venueName,
     venueAddress: event.venueAddress,
     virtualMeetingUrl: event.virtualMeetingUrl,
+    venueLayout: parseVenueLayout(event.venueLayout),
     startAt: event.startAt.toISOString(),
     endAt: event.endAt.toISOString(),
     timezone: event.timezone,

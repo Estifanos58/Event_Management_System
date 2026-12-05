@@ -28,7 +28,7 @@ type FinanceChartsProps = {
   disputeStatus: FinanceBreakdownItem[];
 };
 
-const PIE_COLORS = ["#2563eb", "#0f766e", "#d97706", "#dc2626", "#7c3aed", "#0891b2"];
+const PIE_COLORS = ["#0B0D11", "#0D9488", "#E24A22", "#D97706", "#2563EB", "#DC2626"];
 
 function normalizeBreakdown(input: FinanceBreakdownItem[]) {
   const total = input.reduce((sum, item) => sum + item.value, 0);
@@ -50,8 +50,8 @@ function BreakdownPie({
   const normalized = normalizeBreakdown(data);
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-4">
-      <p className="mb-3 text-sm font-medium text-gray-900">{title}</p>
+    <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+      <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">{title}</p>
       <div className="h-60 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -76,10 +76,10 @@ function BreakdownPie({
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-2 space-y-1 text-xs text-gray-500">
+      <div className="mt-2 space-y-1 text-xs text-[#575B66] tabular-nums">
         {normalized.map((item) => (
           <p key={item.label}>
-            {item.label}: {item.value}
+            {item.label}: <span className="font-semibold text-[#0B0D11]">{item.value}</span>
           </p>
         ))}
       </div>
@@ -124,17 +124,17 @@ export function FinanceCharts({
     {
       name: "Settlements",
       value: settlementStatus.reduce((sum, item) => sum + item.value, 0),
-      fill: "#2563eb",
+      fill: "#0B0D11",
     },
     {
       name: "Payouts",
       value: payoutStatus.reduce((sum, item) => sum + item.value, 0),
-      fill: "#0f766e",
+      fill: "#0D9488",
     },
     {
       name: "Disputes",
       value: disputeStatus.reduce((sum, item) => sum + item.value, 0),
-      fill: "#dc2626",
+      fill: "#E24A22",
     },
   ];
 
@@ -164,32 +164,43 @@ export function FinanceCharts({
   return (
     <div className="space-y-4">
       <div className="grid gap-4 xl:grid-cols-3">
-        <BreakdownPie title="Settlements by status" data={settlementStatus} />
-        <BreakdownPie title="Payouts by status" data={payoutStatus} />
-        <BreakdownPie title="Disputes by status" data={disputeStatus} />
+        <BreakdownPie title="Settlements by Status" data={settlementStatus} />
+        <BreakdownPie title="Payouts by Status" data={payoutStatus} />
+        <BreakdownPie title="Disputes by Status" data={disputeStatus} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-2xl border border-gray-200 bg-white p-4">
-          <p className="mb-3 text-sm font-medium text-gray-900">Status comparison by domain</p>
+        <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+            Status Comparison by Domain
+          </p>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={safeStatusComparison} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="status" interval={0} angle={-20} textAnchor="end" height={60} />
-                <YAxis allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4E4DE" />
+                <XAxis
+                  dataKey="status"
+                  interval={0}
+                  angle={-20}
+                  textAnchor="end"
+                  height={60}
+                  tick={{ fontSize: 11, fill: "#575B66" }}
+                />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#575B66" }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="settlements" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="payouts" fill="#0f766e" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="disputes" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="settlements" fill="#0B0D11" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="payouts" fill="#0D9488" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="disputes" fill="#E24A22" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-4">
-          <p className="mb-3 text-sm font-medium text-gray-900">Overall finance activity mix</p>
+        <div className="rounded-2xl border border-[#E4E4DE] bg-white p-5">
+          <p className="mb-3 font-display text-sm font-bold text-[#0B0D11]">
+            Overall Finance Activity Mix
+          </p>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <RadialBarChart

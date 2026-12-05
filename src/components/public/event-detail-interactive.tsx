@@ -226,12 +226,23 @@ export function EventBookingSidebar({
 }) {
   const prefersReducedMotion = useReducedMotion();
   const [selectedTierId, setSelectedTierId] = useState<string>(tiers[0]?.id ?? "");
+  const [quantity, setQuantity] = useState<number>(1);
 
   const claimedCount = soldTickets + activeHolds;
   const fillRatio =
     totalCapacity && totalCapacity > 0
       ? Math.min(1, Math.max(0, claimedCount / totalCapacity))
       : null;
+
+  const selectedTier = tiers.find((tier) => tier.id === selectedTierId) ?? tiers[0];
+  const checkoutQuery = new URLSearchParams();
+  if (selectedTier?.id) {
+    checkoutQuery.set("ticketClassId", selectedTier.id);
+    checkoutQuery.set("qty", String(quantity));
+  }
+  const checkoutHref = checkoutQuery.toString()
+    ? `/attendee/checkout/${eventId}?${checkoutQuery.toString()}`
+    : `/attendee/checkout/${eventId}`;
 
   return (
     <div className="rounded-2xl border border-[#E4E4DE] bg-white p-6">
@@ -242,11 +253,11 @@ export function EventBookingSidebar({
             {availabilityLabel}
           </p>
         </div>
-        {tiers[0] ? (
+        {selectedTier ? (
           <div className="text-right">
-            <p className="text-xs text-[#575B66]">Starting at</p>
+            <p className="text-xs text-[#575B66]">Selected tier</p>
             <p className="mt-0.5 font-mono text-lg font-bold text-[#0B0D11] tabular-nums">
-              {tiers[0].priceLabel}
+              {selectedTier.priceLabel}
             </p>
           </div>
         ) : null}
@@ -296,7 +307,7 @@ export function EventBookingSidebar({
         ) : (
           <div className="mt-3 divide-y divide-[#E4E4DE] rounded-xl border border-[#E4E4DE] bg-[#F8F8F6]/60">
             {tiers.map((tier) => {
-              const isSelected = tier.id === selectedTierId;
+              const isSelected = tier.id === (selectedTier?.id ?? selectedTierId);
               return (
                 <button
                   key={tier.id}
@@ -352,13 +363,43 @@ export function EventBookingSidebar({
         )}
       </div>
 
-      <div className="mt-6">
+      {tiers.length > 0 ? (
+        <div className="mt-4 flex items-center justify-between rounded-xl border border-[#E4E4DE] bg-[#F8F8F6]/70 px-3.5 py-2.5">
+          <span className="text-xs font-medium text-[#575B66]">Quantity</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+              aria-label="Decrease ticket quantity"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E4DE] bg-white font-mono text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]/30"
+            >
+              -
+            </button>
+            <span
+              data-testid="booking-quantity-value"
+              className="w-7 text-center font-mono text-sm font-bold text-[#0B0D11] tabular-nums"
+            >
+              {quantity}
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuantity((prev) => Math.min(10, prev + 1))}
+              aria-label="Increase ticket quantity"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E4DE] bg-white font-mono text-sm font-semibold text-[#0B0D11] transition-colors hover:border-[#0B0D11]/30"
+            >
+              +
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-5">
         <Link
-          href={`/attendee/checkout/${eventId}`}
+          href={checkoutHref}
           className="group inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#E24A22] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C43A16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E24A22]"
         >
           <Ticket className="h-4 w-4" aria-hidden="true" />
-          Reserve tickets
+          Reserve {quantity} {quantity === 1 ? "ticket" : "tickets"}
           <ArrowUpRight
             className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
             aria-hidden="true"
