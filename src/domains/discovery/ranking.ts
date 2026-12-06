@@ -590,7 +590,10 @@ export function filterAndRankDiscoveryEvents(params: {
 }
 
 export async function loadDiscoveryEvents(input: ParsedDiscoveryQueryInput) {
-  const candidateTake = Math.min(1000, Math.max(input.pageSize * 12, 250));
+  const candidateTake = Math.min(
+    1000,
+    Math.max(input.page * input.pageSize * 2, input.pageSize * 12, 250),
+  );
 
   return prisma.event.findMany({
     where: buildDiscoveryWhereClause(input),

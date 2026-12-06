@@ -49,6 +49,7 @@ export function PaginationControls({
         <Link
           href={previousHref}
           aria-disabled={disablePrevious}
+          tabIndex={disablePrevious ? -1 : undefined}
           className={cn(
             DEFAULT_LINK_CLASS_NAME,
             linkClassName,
@@ -64,6 +65,7 @@ export function PaginationControls({
         <Link
           href={nextHref}
           aria-disabled={disableNext}
+          tabIndex={disableNext ? -1 : undefined}
           className={cn(
             DEFAULT_LINK_CLASS_NAME,
             linkClassName,

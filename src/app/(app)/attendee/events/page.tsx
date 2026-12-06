@@ -5,7 +5,9 @@ import { listDiscoverableEvents } from "@/domains/discovery/service";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Select } from "@/components/ui/select";
+import { EVENT_CATEGORIES, normalizeEventCategory } from "@/domains/events/categories";
 
 const FALLBACK_EVENT_COVER = "/images/hero-gathering.jpg";
 
@@ -20,6 +22,7 @@ const SORT_OPTIONS: Array<{ value: DiscoverySort; label: string }> = [
 type AttendeeEventsPageProps = {
   searchParams: Promise<{
     q?: string;
+    category?: string;
     sort?: string;
     page?: string;
   }>;
@@ -34,18 +37,45 @@ function toValidSort(rawValue: string | undefined): DiscoverySort {
   return option?.value ?? "relevance";
 }
 
+function buildAttendeeEventsHref(params: {
+  q?: string;
+  category?: string;
+  sort: DiscoverySort;
+  page: number;
+}) {
+  const search = new URLSearchParams();
+  if (params.q) search.set("q", params.q);
+  if (params.category) search.set("category", params.category);
+  if (params.sort !== "relevance") search.set("sort", params.sort);
+  if (params.page > 1) search.set("page", String(params.page));
+
+  const query = search.toString();
+  return query.length > 0 ? `/attendee/events?${query}` : "/attendee/events";
+}
+
 export default async function AttendeeEventsPage({ searchParams }: AttendeeEventsPageProps) {
   const params = await searchParams;
   const q = params.q?.trim() || undefined;
+  const rawCategory = params.category?.trim();
+  const category =
+    rawCategory && rawCategory.toLowerCase() !== "all"
+      ? normalizeEventCategory(rawCategory)
+      : undefined;
   const sort = toValidSort(params.sort);
-  const page = params.page?.trim() || "1";
+  const parsedPage = Number.parseInt(params.page?.trim() || "1", 10);
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? String(parsedPage) : "1";
 
   const result = await listDiscoverableEvents({
     q,
+    category,
     sort,
     page,
     pageSize: "12",
   }).catch(() => null);
+
+  const formKey = JSON.stringify({ q, category, sort });
+  const totalPages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
+  const currentPage = result ? result.page : Number(page);
 
   return (
     <div className="space-y-6">
@@ -57,7 +87,12 @@ export default async function AttendeeEventsPage({ searchParams }: AttendeeEvent
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-5">
-          <form className="grid gap-3 md:grid-cols-[1fr_180px_auto]" method="get">
+          <form
+            key={formKey}
+            className="grid gap-3 md:grid-cols-[1fr_180px_180px_auto]"
+            method="get"
+          >
+            <input type="hidden" name="page" value="1" />
             <label className="text-sm font-medium text-[#0B0D11]">
               Search
               <Input
@@ -66,6 +101,18 @@ export default async function AttendeeEventsPage({ searchParams }: AttendeeEvent
                 defaultValue={q ?? ""}
                 placeholder="Search title, organizer, or keyword"
               />
+            </label>
+
+            <label className="text-sm font-medium text-[#0B0D11]">
+              Category
+              <Select className="mt-1" name="category" defaultValue={category ?? ""}>
+                <option value="">All categories</option>
+                {EVENT_CATEGORIES.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </Select>
             </label>
 
             <label className="text-sm font-medium text-[#0B0D11]">
@@ -154,11 +201,25 @@ export default async function AttendeeEventsPage({ searchParams }: AttendeeEvent
           </section>
 
           <Card>
-            <CardContent className="flex items-center justify-between py-4 text-xs font-mono text-[#575B66] tabular-nums">
-              <p>
-                Showing {result.items.length} of {result.total} events
-              </p>
-              <p>Page {result.page}</p>
+            <CardContent className="py-4">
+              <PaginationControls
+                className="mt-0"
+                summary={`Showing ${result.items.length} of ${result.total} events · Page ${currentPage} of ${totalPages}`}
+                previousHref={buildAttendeeEventsHref({
+                  q,
+                  category,
+                  sort,
+                  page: Math.max(1, currentPage - 1),
+                })}
+                nextHref={buildAttendeeEventsHref({
+                  q,
+                  category,
+                  sort,
+                  page: Math.min(totalPages, currentPage + 1),
+                })}
+                disablePrevious={currentPage <= 1}
+                disableNext={currentPage >= totalPages}
+              />
             </CardContent>
           </Card>
         </>

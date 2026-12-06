@@ -195,13 +195,30 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
   ]);
 
   const items = assignDistinctLandingCovers(result?.items ?? []);
+  const currentPage = result ? result.page : Number(page);
   const totalPages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
   const previousPageHref = buildDiscoverHref(currentParams, {
-    page: String(Math.max(1, Number(page) - 1)),
+    page: String(Math.max(1, currentPage - 1)),
   });
   const nextPageHref = buildDiscoverHref(currentParams, {
-    page: String(Math.min(totalPages, Number(page) + 1)),
+    page: String(Math.min(totalPages, currentPage + 1)),
   });
+  const filterFormKey = JSON.stringify({
+    q,
+    category,
+    location,
+    organizer,
+    eventType,
+    dateFrom,
+    dateTo,
+    minPrice,
+    maxPrice,
+    minRating,
+    availability,
+    sort,
+    pageSize,
+  });
+  const gridKey = `${filterFormKey}:${currentPage}:${items.map((item) => item.id).join(",")}`;
 
   const activeFilters: Array<{ label: string; clearUpdates: Record<string, string | undefined> }> = [];
   if (q) activeFilters.push({ label: `Query: ${q}`, clearUpdates: { q: undefined, page: "1" } });
@@ -278,6 +295,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
             </div>
 
             <form
+              key={`top-${filterFormKey}`}
               method="get"
               action="/discover"
               className="grid gap-2.5 rounded-xl border border-[#E4E4DE] bg-[#F8F8F6] p-2 sm:grid-cols-[1fr_auto_auto]"
@@ -343,7 +361,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
       <section className="grid gap-8 xl:grid-cols-[296px_1fr]">
         <aside className="xl:sticky xl:top-24 xl:self-start">
           <DiscoverFilterShell activeCount={activeFilters.length}>
-            <form method="get" action="/discover" className="space-y-4">
+            <form key={`sidebar-${filterFormKey}`} method="get" action="/discover" className="space-y-4">
               <input type="hidden" name="page" value="1" />
 
               <label className="block text-xs font-semibold text-[#0B0D11]">
@@ -609,7 +627,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
               </Link>
             </div>
           ) : (
-            <MotionStaggerGrid className="grid gap-6 md:grid-cols-2">
+            <MotionStaggerGrid key={gridKey} className="grid gap-6 md:grid-cols-2">
               {items.map((item) => (
                 <MotionStaggerItem key={item.id}>
                   <PublicEventCard event={item} />

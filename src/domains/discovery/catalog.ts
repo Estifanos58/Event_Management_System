@@ -44,6 +44,25 @@ import type {
   DiscoverySuggestionInput,
 } from "@/domains/discovery/types";
 
+export function paginateDiscoveryCards<T>(
+  cards: T[],
+  requestedPage: number,
+  pageSize: number,
+) {
+  const total = cards.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
+  const startIndex = (page - 1) * pageSize;
+
+  return {
+    items: cards.slice(startIndex, startIndex + pageSize),
+    total,
+    page,
+    pageSize,
+    totalPages,
+  };
+}
+
 export async function listDiscoverableEvents(
   input: DiscoveryQueryInput,
 ): Promise<DiscoveryListResult> {
@@ -57,15 +76,17 @@ export async function listDiscoverableEvents(
     parsedInput,
   });
 
-  const total = cards.length;
-  const startIndex = (parsedInput.page - 1) * parsedInput.pageSize;
-  const pageItems = cards.slice(startIndex, startIndex + parsedInput.pageSize);
+  const { items: pageItems, total, page, pageSize } = paginateDiscoveryCards(
+    cards,
+    parsedInput.page,
+    parsedInput.pageSize,
+  );
 
   return {
     items: pageItems,
     total,
-    page: parsedInput.page,
-    pageSize: parsedInput.pageSize,
+    page,
+    pageSize,
     query: {
       sort: parsedInput.sort,
       normalizedTerms,

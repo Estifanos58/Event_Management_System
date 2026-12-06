@@ -9,6 +9,7 @@ import {
   parseDateTimeInTimezone,
   resolveSafeTimezone,
 } from "@/core/time/timezone";
+import { paginateDiscoveryCards } from "@/domains/discovery/catalog";
 import {
   buildDiscoveryWhereClause,
   filterAndRankDiscoveryEvents,
@@ -317,5 +318,29 @@ test("expanded seed builders produce high-volume unique records across all event
       `Expected > 10 discoverable seeded events for category ${category}, got ${categoryCount}`,
     );
   }
+});
+
+test("paginateDiscoveryCards slices pages and clamps out-of-range page numbers", () => {
+  const items = Array.from({ length: 25 }, (_, index) => `evt_${index + 1}`);
+
+  const page1 = paginateDiscoveryCards(items, 1, 12);
+  assert.equal(page1.page, 1);
+  assert.equal(page1.totalPages, 3);
+  assert.equal(page1.total, 25);
+  assert.equal(page1.items.length, 12);
+  assert.equal(page1.items[0], "evt_1");
+
+  const page3 = paginateDiscoveryCards(items, 3, 12);
+  assert.equal(page3.page, 3);
+  assert.deepEqual(page3.items, ["evt_25"]);
+
+  const outOfRange = paginateDiscoveryCards(items, 99, 12);
+  assert.equal(outOfRange.page, 3);
+  assert.deepEqual(outOfRange.items, ["evt_25"]);
+
+  const empty = paginateDiscoveryCards([], 4, 12);
+  assert.equal(empty.page, 1);
+  assert.equal(empty.totalPages, 1);
+  assert.deepEqual(empty.items, []);
 });
 
