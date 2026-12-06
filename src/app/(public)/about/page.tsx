@@ -1,9 +1,43 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarCheck2, Compass, ShieldCheck } from "lucide-react";
 import { MotionReveal, MotionStaggerGrid, MotionStaggerItem } from "@/components/public/motion-primitives";
+import { JsonLd } from "@/components/seo/json-ld";
 import { listDiscoverableEvents } from "@/domains/discovery/service";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "About",
+  description:
+    "Learn how Dinkinesh unifies attendee event discovery, multi-tier ticketing, staff QR check-in operations, and auditable financial settlements.",
+  alternates: {
+    canonical: "/about",
+  },
+  openGraph: {
+    type: "website",
+    url: "/about",
+    title: "About Dinkinesh — Event Discovery, Ticketing & Venue Operations",
+    description:
+      "End-to-end event infrastructure built for discovery, checkout, and gate reliability.",
+    images: [
+      {
+        url: "/images/hero-gathering.jpg",
+        width: 1200,
+        height: 630,
+        alt: "About Dinkinesh event platform",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About Dinkinesh — Event Discovery, Ticketing & Venue Operations",
+    description:
+      "End-to-end event infrastructure built for discovery, checkout, and gate reliability.",
+    images: ["/images/hero-gathering.jpg"],
+  },
+};
 
 export default async function AboutPage() {
   const discoverSnapshot = await listDiscoverableEvents({
@@ -16,6 +50,12 @@ export default async function AboutPage() {
 
   return (
     <div className="space-y-8">
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "About", path: "/about" },
+        ])}
+      />
       <MotionReveal>
         <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-10">
           <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">

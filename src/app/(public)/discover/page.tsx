@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Search, X } from "lucide-react";
 import { DiscoverFilterShell } from "@/components/public/discover-filter-drawer";
@@ -9,11 +10,13 @@ import {
   MotionStaggerItem,
   type CategoryRailItem,
 } from "@/components/public/motion-primitives";
+import { JsonLd } from "@/components/seo/json-ld";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { EVENT_CATEGORIES, normalizeEventCategory } from "@/domains/events/categories";
 import { getDiscoverySuggestions, listDiscoverableEvents } from "@/domains/discovery/service";
 import type { DiscoverySort } from "@/domains/discovery/types";
-import { assignDistinctLandingCovers } from "@/lib/event-cover";
+import { assignDistinctLandingCovers, resolveEventFallbackImage } from "@/lib/event-cover";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -122,6 +125,95 @@ function buildDiscoverHref(
 
   const query = search.toString();
   return query.length > 0 ? `/discover?${query}` : "/discover";
+}
+
+export async function generateMetadata({
+  searchParams,
+}: DiscoverPageProps): Promise<Metadata> {
+  const params = await searchParams;
+  const q = normalizeTextParam(params.q);
+  const rawCategory = normalizeTextParam(params.category);
+  const category =
+    rawCategory && rawCategory.toLowerCase() !== "all"
+      ? normalizeEventCategory(rawCategory)
+      : undefined;
+  const location = normalizeTextParam(params.location);
+  const organizer = normalizeTextParam(params.organizer);
+  const eventType = normalizeEventType(params.eventType);
+  const dateFrom = normalizeDateParam(params.dateFrom);
+  const dateTo = normalizeDateParam(params.dateTo);
+  const minPrice = normalizeNumberParam(params.minPrice);
+  const maxPrice = normalizeNumberParam(params.maxPrice);
+  const minRating = normalizeNumberParam(params.minRating);
+  const availability = normalizeAvailability(params.availability);
+  const sort = normalizeSort(params.sort);
+  const page = normalizeIntegerParam(params.page, "1");
+  const pageSize = normalizePageSize(params.pageSize);
+
+  const hasNonCanonicalParams = Boolean(
+    q ||
+      location ||
+      organizer ||
+      eventType ||
+      dateFrom ||
+      dateTo ||
+      minPrice ||
+      maxPrice ||
+      minRating ||
+      availability ||
+      sort !== "relevance" ||
+      page !== "1" ||
+      pageSize !== "12",
+  );
+
+  const canonical = category
+    ? `/discover?category=${encodeURIComponent(category)}`
+    : "/discover";
+
+  const title = q
+    ? `Search "${q}" — Events`
+    : category
+      ? `${category} Events`
+      : "Discover Upcoming Events";
+
+  const description = q
+    ? `Browse upcoming events matching "${q}" on Dinkinesh with real-time ticket availability and verified schedules.`
+    : category
+      ? `Explore curated ${category.toLowerCase()} conferences, gatherings, and live experiences with instant ticket reservations on Dinkinesh.`
+      : "Search curated regional conferences, live concerts, design exhibitions, and virtual workshops with real-time availability.";
+
+  const ogImage = resolveEventFallbackImage(category, category ?? "discover");
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical,
+    },
+    robots: hasNonCanonicalParams
+      ? { index: false, follow: true }
+      : { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      url: canonical,
+      title: `${title} | Dinkinesh`,
+      description,
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | Dinkinesh`,
+      description,
+      images: [ogImage],
+    },
+  };
 }
 
 export default async function DiscoverPage({ searchParams }: DiscoverPageProps) {
@@ -253,6 +345,20 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
 
   return (
     <div className="space-y-8">
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Discover", path: "/discover" },
+          ...(category
+            ? [
+                {
+                  name: category,
+                  path: `/discover?category=${encodeURIComponent(category)}`,
+                },
+              ]
+            : []),
+        ])}
+      />
       <MotionReveal>
         <section className="relative overflow-hidden rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-8">
           <svg

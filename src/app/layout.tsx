@@ -2,6 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { AppClientProviders } from "@/components/providers/app-client-providers";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import {
+  DEFAULT_SITE_DESCRIPTION,
+  DEFAULT_SITE_TITLE,
+  SITE_NAME,
+  getSiteOrigin,
+} from "@/lib/seo";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -11,9 +17,38 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Dinkinesh — Live Events, Ticketing & Venue Operations",
-  description:
-    "Discover curated conferences, live concerts, design exhibitions, and community gatherings with instant reservations and reliable venue check-in.",
+  metadataBase: new URL(getSiteOrigin()),
+  title: {
+    default: DEFAULT_SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: DEFAULT_SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    title: DEFAULT_SITE_TITLE,
+    description: DEFAULT_SITE_DESCRIPTION,
+    images: [
+      {
+        url: "/images/hero-banner.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Dinkinesh — Live Events, Ticketing & Venue Operations",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_SITE_TITLE,
+    description: DEFAULT_SITE_DESCRIPTION,
+    images: ["/images/hero-banner.jpg"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

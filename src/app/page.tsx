@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   KycStatus,
@@ -39,9 +40,46 @@ import {
 import { DISCOVERY_LIST_STATUSES, DISCOVERY_VISIBILITY } from "@/domains/discovery/schemas";
 import { listDiscoverableEvents } from "@/domains/discovery/service";
 import type { DiscoveryEventCard } from "@/domains/discovery/types";
+import { JsonLd } from "@/components/seo/json-ld";
 import { assignDistinctLandingCovers, isGenericStockCover } from "@/lib/event-cover";
+import {
+  DEFAULT_SITE_DESCRIPTION,
+  DEFAULT_SITE_TITLE,
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: DEFAULT_SITE_TITLE,
+  },
+  description: DEFAULT_SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: "/",
+    title: DEFAULT_SITE_TITLE,
+    description: DEFAULT_SITE_DESCRIPTION,
+    images: [
+      {
+        url: "/images/hero-banner.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Dinkinesh flagship live stage and auditorium",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_SITE_TITLE,
+    description: DEFAULT_SITE_DESCRIPTION,
+    images: ["/images/hero-banner.jpg"],
+  },
+};
 
 function formatEventPrice(amount: number | null, currency: string | null) {
   if (amount === null) return "Open entry";
@@ -307,6 +345,7 @@ export default async function HomePage() {
 
   return (
     <PublicMotionProvider>
+      <JsonLd data={[buildOrganizationJsonLd(), buildWebSiteJsonLd()]} />
       <div className="min-h-screen overflow-x-clip bg-[#F8F8F6] text-[#0B0D11]">
         <PublicHeader activePath="home" />
 

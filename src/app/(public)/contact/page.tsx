@@ -1,10 +1,50 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Handshake, LifeBuoy, ShieldAlert } from "lucide-react";
 import { MotionReveal, MotionStaggerGrid, MotionStaggerItem } from "@/components/public/motion-primitives";
+import { JsonLd } from "@/components/seo/json-ld";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: "Contact",
+  description:
+    "Reach the Dinkinesh operations desk for ticketing support, organizer partnerships, payment inquiries, and live gate incident escalation.",
+  alternates: {
+    canonical: "/contact",
+  },
+  openGraph: {
+    type: "website",
+    url: "/contact",
+    title: "Contact Dinkinesh Operations Desk",
+    description:
+      "Dedicated support, partnership, and incident escalation channels for attendees and event organizers.",
+    images: [
+      {
+        url: "/images/hero-banner.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Contact Dinkinesh operations desk",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Contact Dinkinesh Operations Desk",
+    description:
+      "Dedicated support, partnership, and incident escalation channels for attendees and event organizers.",
+    images: ["/images/hero-banner.jpg"],
+  },
+};
 
 export default function ContactPage() {
   return (
     <div className="space-y-8">
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Contact", path: "/contact" },
+        ])}
+      />
       <MotionReveal>
         <section className="rounded-2xl border border-[#E4E4DE] bg-white p-6 sm:p-10">
           <p className="font-mono text-xs font-medium tracking-wider text-[#E24A22]">

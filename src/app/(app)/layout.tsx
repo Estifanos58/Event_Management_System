@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ScopeType } from "@prisma/client";
 import { AppWorkspaceShell } from "@/components/layout/app-workspace-shell";
 import { BanStatusBanner } from "@/components/layout/ban-status-banner";
@@ -10,6 +11,14 @@ import {
   hasStaffAccess,
   requireDashboardSnapshot,
 } from "./_lib/access";
+
+export const metadata: Metadata = {
+  title: "Workspace",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const snapshot = await requireDashboardSnapshot();

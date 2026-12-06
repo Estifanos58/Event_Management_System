@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import {
   ArrowUpRight,
   Calendar,
@@ -22,10 +24,80 @@ import {
   MotionStaggerGrid,
   MotionStaggerItem,
 } from "@/components/public/motion-primitives";
+import { JsonLd } from "@/components/seo/json-ld";
 import { formatDateTimeInTimezone } from "@/core/time/timezone";
 import { getDiscoverableEventDetail } from "@/domains/discovery/service";
+import {
+  buildBreadcrumbJsonLd,
+  buildEventJsonLd,
+  resolveSeoImageUrl,
+  truncateDescription,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+const getCachedEventDetail = cache(getDiscoverableEventDetail);
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ eventId: string }>;
+}): Promise<Metadata> {
+  const { eventId } = await params;
+  const detail = await getCachedEventDetail(eventId);
+
+  if (!detail) {
+    return {
+      title: "Event Not Found",
+      description: "The requested event could not be found or is no longer publicly available.",
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
+
+  const fallbackSummary = `${detail.title} hosted by ${detail.organizer.name} (${detail.organizer.region}). View schedule, venue details, and ticket tiers on Dinkinesh.`;
+  const description = truncateDescription(detail.description ?? fallbackSummary, 160);
+  const canonical = `/discover/${detail.id}`;
+  const ogImage = resolveSeoImageUrl(
+    detail.coverImageUrl ?? detail.galleryImages[0],
+    detail.category,
+    detail.id,
+  );
+  const isIndexable = detail.visibility === "PUBLIC";
+
+  return {
+    title: detail.title,
+    description,
+    alternates: {
+      canonical,
+    },
+    robots: isIndexable
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
+    openGraph: {
+      type: "website",
+      url: canonical,
+      title: `${detail.title} | Dinkinesh`,
+      description,
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: detail.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${detail.title} | Dinkinesh`,
+      description,
+      images: [ogImage],
+    },
+  };
+}
 
 function formatDateTime(dateIso: string, timezone: string) {
   return formatDateTimeInTimezone(dateIso, timezone);
@@ -53,7 +125,7 @@ export default async function DiscoverEventDetailPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = await params;
-  const detail = await getDiscoverableEventDetail(eventId);
+  const detail = await getCachedEventDetail(eventId);
 
   if (!detail) {
     notFound();
@@ -83,6 +155,24 @@ export default async function DiscoverEventDetailPage({
 
   return (
     <div className="space-y-8">
+      <JsonLd
+        data={[
+          buildEventJsonLd(detail),
+          buildBreadcrumbJsonLd([
+            { name: "Home", path: "/" },
+            { name: "Discover", path: "/discover" },
+            ...(detail.category
+              ? [
+                  {
+                    name: detail.category,
+                    path: `/discover?category=${encodeURIComponent(detail.category)}`,
+                  },
+                ]
+              : []),
+            { name: detail.title, path: `/discover/${detail.id}` },
+          ]),
+        ]}
+      />
       <EventDetailHero
         title={detail.title}
         category={detail.category}
