@@ -28,7 +28,14 @@ import type { PaymentReconciliationResult } from "@/domains/ticketing/types";
 
 export async function reconcilePendingPayments(
   limit = 100,
+  options?: {
+    minAgeMs?: number;
+  },
 ): Promise<PaymentReconciliationResult> {
+  const minAgeMs = options?.minAgeMs ?? 0;
+  const updatedBefore =
+    minAgeMs > 0 ? new Date(Date.now() - minAgeMs) : undefined;
+
   const attempts = await prisma.paymentAttempt.findMany({
     where: {
       provider: {
@@ -37,6 +44,13 @@ export async function reconcilePendingPayments(
       status: {
         in: ACTIVE_PAYMENT_ATTEMPT_STATUSES,
       },
+      ...(updatedBefore
+        ? {
+            updatedAt: {
+              lte: updatedBefore,
+            },
+          }
+        : {}),
     },
     include: {
       order: {

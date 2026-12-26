@@ -507,6 +507,7 @@ model Event {
 
   @@index([orgId, status])
   @@index([startAt, endAt])
+  @@index([status, startAt])
   @@index([visibility, status])
   @@index([category])
 }
@@ -626,6 +627,9 @@ model Reservation {
   @@unique([idempotencyKey])
   @@index([eventId, status])
   @@index([userId, status])
+  @@index([status, expiresAt])
+  @@index([status, updatedAt])
+  @@index([createdAt])
 }
 
 model ReservationItem {
@@ -658,6 +662,7 @@ model WaitlistEntry {
 
   @@index([eventId, ticketClassId, status])
   @@index([userId, eventId])
+  @@index([status, claimExpiresAt])
 }
 
 model Order {
@@ -698,6 +703,7 @@ model Order {
   @@index([orgId, status, currency])
   @@index([eventId, status])
   @@index([eventId, status, currency, completedAt])
+  @@index([status, completedAt])
   @@index([buyerUserId, status])
   @@index([checkoutSessionFingerprint])
 }
@@ -726,6 +732,8 @@ model PaymentAttempt {
   @@unique([provider, providerEventId])
   @@index([orderId, status])
   @@index([provider, providerReference])
+  @@index([status, createdAt])
+  @@index([status, updatedAt])
 }
 
 model Refund {
@@ -748,6 +756,7 @@ model Refund {
   paymentAttempt PaymentAttempt @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
 
   @@index([orderId, status])
+  @@index([status, createdAt])
   @@index([providerRefundReference])
 }
 
@@ -797,6 +806,7 @@ model TicketTransfer {
 
   @@index([ticketId, status])
   @@index([toUserId, status])
+  @@index([status, expiresAt])
 }
 
 model CheckInEvent {
@@ -820,6 +830,7 @@ model CheckInEvent {
 
   @@index([eventId, scannedAt])
   @@index([eventId, status, scannedAt])
+  @@index([scannedAt, status])
   @@index([gateId, scannedAt])
   @@index([ticketId, status])
   @@unique([eventId, clientScanId])
@@ -1016,6 +1027,7 @@ model DataExportJob {
 
   @@index([orgId, status])
   @@index([eventId, status])
+  @@index([status, expiresAt])
   @@index([requestedBy, createdAt])
 }
 
@@ -1109,6 +1121,7 @@ model WebhookOutboxEvent {
 
   @@index([status, nextAttemptAt])
   @@index([status, lockedAt, nextAttemptAt])
+  @@index([status, createdAt])
   @@index([orgId, eventType, createdAt])
   @@index([eventId, eventType, createdAt])
 }
@@ -1130,6 +1143,7 @@ model WebhookDeliveryAttempt {
 
   @@index([outboxEventId, attemptNumber])
   @@index([endpointId, createdAt])
+  @@index([status, createdAt])
 }
 
 model InboundProviderEvent {
@@ -1153,6 +1167,7 @@ model InboundProviderEvent {
 
   @@unique([provider, providerEventId])
   @@index([providerType, status, createdAt])
+  @@index([status, createdAt])
   @@index([eventId, status])
   @@index([orgId, status])
 }
@@ -1209,6 +1224,8 @@ model NotificationDelivery {
 
   @@index([status, nextAttemptAt])
   @@index([status, lockedAt, nextAttemptAt])
+  @@index([status, createdAt])
+  @@index([status, updatedAt])
   @@index([userId, createdAt])
   @@index([eventId, type, createdAt])
   @@index([orgId, type, createdAt])

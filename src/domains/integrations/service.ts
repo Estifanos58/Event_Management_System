@@ -9,6 +9,7 @@ export {
   listWebhookDeadLetters,
   listWebhookOutboxEvents,
   publishWebhookEvent,
+  purgeExpiredWebhookReplayWindow,
   replayWebhookEvents,
   runIntegrationsMaintenance,
 } from "@/domains/integrations/outbox";

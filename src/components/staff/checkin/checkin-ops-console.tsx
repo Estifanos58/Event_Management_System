@@ -229,7 +229,8 @@ export function StaffCheckInOpsConsole({
 
       return payload.metrics;
     },
-    refetchInterval: 15_000,
+    refetchInterval: isOnline ? 60_000 : false,
+    refetchIntervalInBackground: false,
   });
 
   const statusCards = useMemo(() => {

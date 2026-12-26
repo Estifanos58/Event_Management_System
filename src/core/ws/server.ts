@@ -204,12 +204,57 @@ const server = createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server, path: "/ws" });
+const HEARTBEAT_INTERVAL_MS = 30_000;
+let heartbeatInterval: NodeJS.Timeout | null = null;
+
+function runHeartbeatTick() {
+  if (wss.clients.size === 0) {
+    stopHeartbeatIfIdle();
+    return;
+  }
+
+  for (const client of wss.clients) {
+    if (socketClaims.has(client)) {
+      getValidSocketClaims(client);
+    }
+  }
+
+  // Only broadcast system heartbeat if at least one client is subscribed to SYSTEM.
+  if ((getChannelStats()[WS_CHANNELS.SYSTEM] ?? 0) > 0) {
+    publishToChannel(
+      WS_CHANNELS.SYSTEM,
+      {
+        type: WS_EVENTS.SYSTEM_PONG,
+        payload: { timestamp: new Date().toISOString() },
+      },
+      (socket) => isSocketAuthorizedForChannel(socket, WS_CHANNELS.SYSTEM),
+    );
+  }
+}
+
+function startHeartbeatIfNeeded() {
+  if (heartbeatInterval || wss.clients.size === 0) {
+    return;
+  }
+
+  heartbeatInterval = setInterval(runHeartbeatTick, HEARTBEAT_INTERVAL_MS);
+  heartbeatInterval.unref?.();
+}
+
+function stopHeartbeatIfIdle() {
+  if (heartbeatInterval && wss.clients.size === 0) {
+    clearInterval(heartbeatInterval);
+    heartbeatInterval = null;
+  }
+}
 
 wss.on("connection", (socket, req) => {
   if (!isOriginAllowed(req.headers.origin)) {
     socket.close(1008, "Origin not allowed");
     return;
   }
+
+  startHeartbeatIfNeeded();
 
   const connectedEnvelope: WsEnvelope = {
     type: WS_EVENTS.SYSTEM_CONNECTED,
@@ -320,32 +365,19 @@ wss.on("connection", (socket, req) => {
     clearSocketExpiryTimer(socket);
     socketClaims.delete(socket);
     removeSocket(socket);
+    stopHeartbeatIfIdle();
   });
 });
-
-const heartbeatInterval = setInterval(() => {
-  for (const client of wss.clients) {
-    if (socketClaims.has(client)) {
-      getValidSocketClaims(client);
-    }
-  }
-
-  publishToChannel(
-    WS_CHANNELS.SYSTEM,
-    {
-      type: WS_EVENTS.SYSTEM_PONG,
-      payload: { timestamp: new Date().toISOString() },
-    },
-    (socket) => isSocketAuthorizedForChannel(socket, WS_CHANNELS.SYSTEM),
-  );
-}, 30_000);
 
 server.listen(env.WS_PORT, () => {
   console.log(`WebSocket server listening on ws://localhost:${env.WS_PORT}/ws`);
 });
 
 process.on("SIGTERM", () => {
-  clearInterval(heartbeatInterval);
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval);
+    heartbeatInterval = null;
+  }
 
   Promise.allSettled([redisPubSub.sub.quit(), redisPubSub.pub.quit()]).finally(() => {
     wss.close(() => {

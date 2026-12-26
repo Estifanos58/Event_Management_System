@@ -633,12 +633,26 @@ export async function executeOrderRefund(
 
 export async function reconcilePendingRefunds(
   limit = 100,
+  options?: {
+    minAgeMs?: number;
+  },
 ): Promise<RefundReconciliationResult> {
+  const minAgeMs = options?.minAgeMs ?? 0;
+  const createdBefore =
+    minAgeMs > 0 ? new Date(Date.now() - minAgeMs) : undefined;
+
   const refunds = await prisma.refund.findMany({
     where: {
       status: {
         in: [RefundStatus.PROCESSING, RefundStatus.REQUESTED],
       },
+      ...(createdBefore
+        ? {
+            createdAt: {
+              lte: createdBefore,
+            },
+          }
+        : {}),
       paymentAttempt: {
         provider: "CHAPA",
       },

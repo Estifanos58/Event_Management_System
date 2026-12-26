@@ -169,9 +169,11 @@ function evaluateOperationalAlerts(snapshot: Awaited<ReturnType<typeof collectOp
 export async function runOperationalAlertSweep(options?: {
   forceEmit?: boolean;
   windowMinutes?: number;
+  includeInventoryDrift?: boolean;
 }) {
   const snapshot = await collectOperationalMetricsSnapshot({
     windowMinutes: options?.windowMinutes,
+    includeInventoryDrift: options?.includeInventoryDrift,
   });
   const candidateAlerts = evaluateOperationalAlerts(snapshot);
 

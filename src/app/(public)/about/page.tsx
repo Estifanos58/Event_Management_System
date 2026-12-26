@@ -6,7 +6,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { listDiscoverableEvents } from "@/domains/discovery/service";
 import { buildBreadcrumbJsonLd } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "About",
