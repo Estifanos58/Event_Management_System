@@ -96,86 +96,53 @@ async function computeInventoryDriftViolations() {
   }
 
   const activeEventIds = activeEvents.map((event) => event.id);
+  const currentTime = new Date();
 
-  const [ticketClasses, classSoldCounts, classHoldCounts, eventSoldCounts, activeReservations] =
-    await Promise.all([
-      prisma.ticketClass.findMany({
-        where: {
-          eventId: {
-            in: activeEventIds,
-          },
+  const [ticketClasses, classSoldCounts, classHoldCounts] = await Promise.all([
+    prisma.ticketClass.findMany({
+      where: {
+        eventId: {
+          in: activeEventIds,
         },
-        select: {
-          id: true,
-          eventId: true,
-          capacity: true,
+      },
+      select: {
+        id: true,
+        eventId: true,
+        capacity: true,
+      },
+    }),
+    prisma.ticket.groupBy({
+      by: ["ticketClassId"],
+      where: {
+        eventId: {
+          in: activeEventIds,
         },
-      }),
-      prisma.ticket.groupBy({
-        by: ["ticketClassId"],
-        where: {
-          eventId: {
-            in: activeEventIds,
-          },
-          status: {
-            in: [TicketStatus.VALID, TicketStatus.USED],
-          },
+        status: {
+          in: [TicketStatus.VALID, TicketStatus.USED],
         },
-        _count: {
-          _all: true,
-        },
-      }),
-      prisma.reservationItem.groupBy({
-        by: ["ticketClassId"],
-        where: {
-          reservation: {
-            eventId: {
-              in: activeEventIds,
-            },
-            status: ReservationStatus.PENDING,
-            expiresAt: {
-              gt: new Date(),
-            },
-          },
-        },
-        _sum: {
-          quantity: true,
-        },
-      }),
-      prisma.ticket.groupBy({
-        by: ["eventId"],
-        where: {
-          eventId: {
-            in: activeEventIds,
-          },
-          status: {
-            in: [TicketStatus.VALID, TicketStatus.USED],
-          },
-        },
-        _count: {
-          _all: true,
-        },
-      }),
-      prisma.reservation.findMany({
-        where: {
+      },
+      _count: {
+        _all: true,
+      },
+    }),
+    prisma.reservationItem.groupBy({
+      by: ["ticketClassId"],
+      where: {
+        reservation: {
           eventId: {
             in: activeEventIds,
           },
           status: ReservationStatus.PENDING,
           expiresAt: {
-            gt: new Date(),
+            gt: currentTime,
           },
         },
-        select: {
-          eventId: true,
-          items: {
-            select: {
-              quantity: true,
-            },
-          },
-        },
-      }),
-    ]);
+      },
+      _sum: {
+        quantity: true,
+      },
+    }),
+  ]);
 
   const classSoldMap = new Map(
     classSoldCounts.map((item) => [item.ticketClassId, item._count._all]),
@@ -183,6 +150,10 @@ async function computeInventoryDriftViolations() {
   const classHoldsMap = new Map(
     classHoldCounts.map((item) => [item.ticketClassId, item._sum.quantity ?? 0]),
   );
+
+  // Aggregate event-level totals in memory from class-level results to avoid 2 extra full scans.
+  const eventSoldMap = new Map<string, number>();
+  const eventHoldsMap = new Map<string, number>();
 
   let driftViolations = 0;
 
@@ -193,21 +164,14 @@ async function computeInventoryDriftViolations() {
     if (sold + activeHolds > ticketClass.capacity) {
       driftViolations += 1;
     }
-  }
 
-  const eventSoldMap = new Map(
-    eventSoldCounts.map((item) => [item.eventId, item._count._all]),
-  );
-  const eventHoldsMap = new Map<string, number>();
-
-  for (const reservation of activeReservations) {
-    const quantity = reservation.items.reduce(
-      (sum, item) => sum + item.quantity,
-      0,
+    eventSoldMap.set(
+      ticketClass.eventId,
+      (eventSoldMap.get(ticketClass.eventId) ?? 0) + sold,
     );
     eventHoldsMap.set(
-      reservation.eventId,
-      (eventHoldsMap.get(reservation.eventId) ?? 0) + quantity,
+      ticketClass.eventId,
+      (eventHoldsMap.get(ticketClass.eventId) ?? 0) + activeHolds,
     );
   }
 
@@ -229,8 +193,10 @@ async function computeInventoryDriftViolations() {
 
 export async function collectOperationalMetricsSnapshot(input?: {
   windowMinutes?: number;
+  includeInventoryDrift?: boolean;
 }) {
   const windowMinutes = Math.max(1, input?.windowMinutes ?? env.OPS_METRICS_WINDOW_MINUTES);
+  const includeInventoryDrift = input?.includeInventoryDrift ?? true;
   const windowStart = new Date(Date.now() - windowMinutes * 60_000);
 
   const [
@@ -369,7 +335,7 @@ export async function collectOperationalMetricsSnapshot(input?: {
         status: WebhookOutboxStatus.DEAD_LETTER,
       },
     }),
-    computeInventoryDriftViolations(),
+    includeInventoryDrift ? computeInventoryDriftViolations() : Promise.resolve(0),
     prisma.paymentAttempt.count({
       where: {
         status: PaymentAttemptStatus.FAILED,

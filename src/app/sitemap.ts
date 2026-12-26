@@ -9,7 +9,7 @@ import { prisma } from "@/core/db/prisma";
 import { EVENT_CATEGORIES } from "@/domains/events/categories";
 import { absoluteUrl, resolveSeoImageUrl } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [

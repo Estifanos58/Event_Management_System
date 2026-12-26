@@ -18,6 +18,8 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     DATABASE_URL: z.string().min(1).optional(),
+    DIRECT_URL: z.string().min(1).optional(),
+    CRON_SECRET: z.string().min(16).optional(),
     REDIS_URL: z.string().min(1).optional(),
     BETTER_AUTH_SECRET: z.string().min(1).optional(),
     CHECKIN_QR_SECRET: z.string().min(1).optional(),
@@ -145,6 +147,8 @@ const envSchema = z
 const parsed = envSchema.safeParse({
   NODE_ENV: process.env.NODE_ENV,
   DATABASE_URL: process.env.DATABASE_URL || undefined,
+  DIRECT_URL: process.env.DIRECT_URL || undefined,
+  CRON_SECRET: process.env.CRON_SECRET || undefined,
   REDIS_URL: process.env.REDIS_URL || undefined,
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET || undefined,
   CHECKIN_QR_SECRET: process.env.CHECKIN_QR_SECRET || undefined,

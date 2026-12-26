@@ -482,65 +482,92 @@ export async function cancelTicket(
 
 export async function runTicketingMaintenance(
   eventId?: string,
+  options?: {
+    runExpiration?: boolean;
+    runPaymentReconciliation?: boolean;
+    runLegacyQrRotation?: boolean;
+    reconcileMinAgeMs?: number;
+  },
 ): Promise<TicketingMaintenanceResult> {
-  const [expiredReservations, expiredTransfers, expiredWaitlistClaims] =
-    await prisma.$transaction(async (tx) => {
-      const expiredReservationsCount = await expireReservationsTx(tx, eventId);
+  const runExpiration = options?.runExpiration ?? true;
+  const runPaymentReconciliation = options?.runPaymentReconciliation ?? true;
+  const runLegacyQrRotation = options?.runLegacyQrRotation ?? false;
+  const reconcileMinAgeMs = options?.reconcileMinAgeMs ?? 2 * 60_000;
 
-      const expiredTransfersUpdate = await tx.ticketTransfer.updateMany({
-        where: {
-          status: TicketTransferStatus.PENDING,
-          expiresAt: {
-            lte: now(),
+  let expiredReservations = 0;
+  let expiredTransfers = 0;
+  let expiredWaitlistClaims = 0;
+
+  if (runExpiration) {
+    [expiredReservations, expiredTransfers, expiredWaitlistClaims] =
+      await prisma.$transaction(async (tx) => {
+        const expiredReservationsCount = await expireReservationsTx(tx, eventId);
+
+        const expiredTransfersUpdate = await tx.ticketTransfer.updateMany({
+          where: {
+            status: TicketTransferStatus.PENDING,
+            expiresAt: {
+              lte: now(),
+            },
+            ...(eventId
+              ? {
+                  ticket: {
+                    eventId,
+                  },
+                }
+              : {}),
           },
-          ...(eventId
-            ? {
-                ticket: {
+          data: {
+            status: TicketTransferStatus.EXPIRED,
+            respondedAt: now(),
+          },
+        });
+
+        const expiredWaitlistClaimsUpdate = await tx.waitlistEntry.updateMany({
+          where: {
+            status: WaitlistStatus.NOTIFIED,
+            claimExpiresAt: {
+              lte: now(),
+            },
+            ...(eventId
+              ? {
                   eventId,
-                },
-              }
-            : {}),
-        },
-        data: {
-          status: TicketTransferStatus.EXPIRED,
-          respondedAt: now(),
-        },
-      });
-
-      const expiredWaitlistClaimsUpdate = await tx.waitlistEntry.updateMany({
-        where: {
-          status: WaitlistStatus.NOTIFIED,
-          claimExpiresAt: {
-            lte: now(),
+                }
+              : {}),
           },
-          ...(eventId
-            ? {
-                eventId,
-              }
-            : {}),
-        },
-        data: {
-          status: WaitlistStatus.EXPIRED,
-        },
-      });
+          data: {
+            status: WaitlistStatus.EXPIRED,
+          },
+        });
 
-      return [
-        expiredReservationsCount,
-        expiredTransfersUpdate.count,
-        expiredWaitlistClaimsUpdate.count,
-      ];
-    });
+        return [
+          expiredReservationsCount,
+          expiredTransfersUpdate.count,
+          expiredWaitlistClaimsUpdate.count,
+        ];
+      });
+  }
 
   let promotedWaitlistEntries = 0;
   let reconciledPaymentAttempts = 0;
-  const cancelledProviderTransactions = await cancelExpiredChapaTransactions(eventId);
-  const rotatedLegacyQrTokens = await rotateLegacyTicketQrTokens(eventId);
+  let cancelledProviderTransactions = 0;
+  let rotatedLegacyQrTokens = 0;
 
-  if (eventId) {
+  if (runPaymentReconciliation) {
+    cancelledProviderTransactions = await cancelExpiredChapaTransactions(eventId);
+  }
+
+  if (runLegacyQrRotation) {
+    rotatedLegacyQrTokens = await rotateLegacyTicketQrTokens(eventId);
+  }
+
+  if (eventId && runExpiration) {
     const promoted = await promoteWaitlist(eventId);
     promotedWaitlistEntries = promoted.promoted;
-  } else {
-    const reconciliation = await reconcilePendingPayments();
+  } else if (!eventId && runPaymentReconciliation) {
+    const reconciliation = await reconcilePendingPayments(100, {
+      minAgeMs: reconcileMinAgeMs,
+    });
     reconciledPaymentAttempts = reconciliation.checked;
   }
 

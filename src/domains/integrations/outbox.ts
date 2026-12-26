@@ -451,7 +451,7 @@ async function deliverWebhookOutboxEvent(outboxEvent: {
   return "retried";
 }
 
-async function purgeExpiredWebhookReplayWindow() {
+export async function purgeExpiredWebhookReplayWindow() {
   const cutoff = new Date(now().getTime() - REPLAY_RETENTION_DAYS * 24 * 60 * 60 * 1_000);
 
   const result = await prisma.webhookOutboxEvent.deleteMany({
@@ -473,6 +473,7 @@ export async function runIntegrationsMaintenance(
   options?: {
     workerId?: string;
     leaseMs?: number;
+    includePurge?: boolean;
   },
 ): Promise<IntegrationsMaintenanceResult> {
   const workerId =
@@ -604,7 +605,9 @@ export async function runIntegrationsMaintenance(
     }
   }
 
-  result.purged = await purgeExpiredWebhookReplayWindow();
+  if (options?.includePurge) {
+    result.purged = await purgeExpiredWebhookReplayWindow();
+  }
 
   return result;
 }

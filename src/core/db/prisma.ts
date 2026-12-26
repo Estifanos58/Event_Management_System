@@ -71,6 +71,38 @@ function createMockPrismaClient(): PrismaClient {
   return proxy;
 }
 
+export function buildEffectiveDatabaseUrl(databaseUrl: string): string {
+  try {
+    const parsed = new URL(databaseUrl);
+    if (!parsed.protocol.startsWith("postgres")) {
+      return databaseUrl;
+    }
+
+    const isNeonPooled = parsed.hostname.includes("-pooler.");
+    if (isNeonPooled && !parsed.searchParams.has("pgbouncer")) {
+      parsed.searchParams.set("pgbouncer", "true");
+    }
+
+    if (!parsed.searchParams.has("connection_limit")) {
+      const defaultLimit = process.env.PRISMA_CONNECTION_LIMIT?.trim() || "5";
+      parsed.searchParams.set("connection_limit", defaultLimit);
+    }
+
+    if (!parsed.searchParams.has("pool_timeout")) {
+      const defaultTimeout = process.env.PRISMA_POOL_TIMEOUT?.trim() || "20";
+      parsed.searchParams.set("pool_timeout", defaultTimeout);
+    }
+
+    if (!parsed.searchParams.has("connect_timeout")) {
+      parsed.searchParams.set("connect_timeout", "15");
+    }
+
+    return parsed.toString();
+  } catch {
+    return databaseUrl;
+  }
+}
+
 export function initPrismaClientForEnv(
   databaseUrlInput?: string,
   productionRuntime = isProductionRuntimeWithoutBuild(),
@@ -91,10 +123,16 @@ export function initPrismaClientForEnv(
   }
 
   try {
+    const effectiveUrl = buildEffectiveDatabaseUrl(databaseUrl);
     const client = new PrismaClient({
+      datasources: {
+        db: {
+          url: effectiveUrl,
+        },
+      },
       log:
         process.env.NODE_ENV === "development"
-          ? ["query", "warn", "error"]
+          ? ["warn", "error"]
           : ["error"],
     });
 

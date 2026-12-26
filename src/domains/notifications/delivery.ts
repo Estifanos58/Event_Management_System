@@ -188,6 +188,9 @@ function isChannelAllowedByPreference(
   return { allowed: true };
 }
 
+const NOTIFICATION_INSERT_CHUNK_SIZE = 500;
+const MAX_REMINDER_HORIZON_HOURS = 168; // 7 days
+
 async function createNotificationDeliveries(input: {
   orgId?: string;
   eventId?: string;
@@ -204,7 +207,7 @@ async function createNotificationDeliveries(input: {
 }): Promise<EnqueueNotificationResult> {
   const uniqueUserIds = Array.from(new Set(input.userIds));
 
-  if (!uniqueUserIds.length) {
+  if (!uniqueUserIds.length || !input.channels.length) {
     return { created: 0, deduped: 0 };
   }
 
@@ -220,10 +223,16 @@ async function createNotificationDeliveries(input: {
     },
   });
 
-  const userById = new Map(users.map((user) => [user.id, user]));
+  if (!users.length) {
+    return { created: 0, deduped: 0 };
+  }
 
-  let created = 0;
-  let deduped = 0;
+  const userById = new Map(users.map((user) => [user.id, user]));
+  const scheduledAt = input.scheduledFor ?? now();
+  const metadataJson = toJsonValue(input.metadata);
+  const maxAttempts = input.maxAttempts ?? 6;
+
+  const rows: Prisma.NotificationDeliveryCreateManyInput[] = [];
 
   for (const userId of uniqueUserIds) {
     const user = userById.get(userId);
@@ -232,48 +241,47 @@ async function createNotificationDeliveries(input: {
     }
 
     for (const channel of input.channels) {
-      const idempotencyKey = `${input.idempotencyKeyBase}:${userId}:${channel}`;
-
-      try {
-        await prisma.notificationDelivery.create({
-          data: {
-            orgId: input.orgId,
-            eventId: input.eventId,
-            userId,
-            type: input.type,
-            channel,
-            subject: input.subject,
-            content: input.content,
-            recipientAddress:
-              channel === NotificationChannel.EMAIL ? user.email : undefined,
-            metadata: toJsonValue(input.metadata),
-            scheduledFor: input.scheduledFor ?? now(),
-            nextAttemptAt: input.scheduledFor ?? now(),
-            maxAttempts: input.maxAttempts ?? 6,
-            idempotencyKey,
-            createdBy: input.createdBy,
-          },
-        });
-
-        created += 1;
-      } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2002"
-        ) {
-          deduped += 1;
-          continue;
-        }
-
-        throw error;
-      }
+      rows.push({
+        orgId: input.orgId,
+        eventId: input.eventId,
+        userId,
+        type: input.type,
+        channel,
+        subject: input.subject,
+        content: input.content,
+        recipientAddress:
+          channel === NotificationChannel.EMAIL ? user.email : undefined,
+        metadata: metadataJson,
+        scheduledFor: scheduledAt,
+        nextAttemptAt: scheduledAt,
+        maxAttempts,
+        idempotencyKey: `${input.idempotencyKeyBase}:${userId}:${channel}`,
+        createdBy: input.createdBy,
+      });
     }
   }
 
+  let created = 0;
+
+  for (let i = 0; i < rows.length; i += NOTIFICATION_INSERT_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + NOTIFICATION_INSERT_CHUNK_SIZE);
+    const batch = await prisma.notificationDelivery.createMany({
+      data: chunk,
+      skipDuplicates: true,
+    });
+    created += batch.count;
+  }
+
+  const deduped = Math.max(0, rows.length - created);
   return { created, deduped };
 }
 
 async function queueEventReminderNotifications(eventId?: string) {
+  const currentTime = now();
+  const horizonEnd = new Date(
+    currentTime.getTime() + MAX_REMINDER_HORIZON_HOURS * 60 * 60 * 1_000,
+  );
+
   const dueEvents = await prisma.event.findMany({
     where: {
       ...(eventId ? { id: eventId } : {}),
@@ -281,7 +289,8 @@ async function queueEventReminderNotifications(eventId?: string) {
         in: [EventStatus.PUBLISHED, EventStatus.LIVE],
       },
       startAt: {
-        gt: now(),
+        gt: currentTime,
+        ...(eventId ? {} : { lte: horizonEnd }),
       },
       reminderLeadHours: {
         not: null,
@@ -299,11 +308,16 @@ async function queueEventReminderNotifications(eventId?: string) {
     take: eventId ? 1 : 100,
   });
 
+  if (!dueEvents.length) {
+    return 0;
+  }
+
   let queued = 0;
+  const reminderChannels = CHANNEL_DEFAULTS_BY_TYPE[NotificationType.EVENT_REMINDER];
 
   for (const event of dueEvents) {
     const leadHours = event.reminderLeadHours ?? 24;
-    const msUntilStart = event.startAt.getTime() - Date.now();
+    const msUntilStart = event.startAt.getTime() - currentTime.getTime();
     const leadWindowMs = leadHours * 60 * 60 * 1000;
 
     if (msUntilStart > leadWindowMs) {
@@ -328,10 +342,47 @@ async function queueEventReminderNotifications(eventId?: string) {
       continue;
     }
 
+    const idempotencyKeyBase = `txn:reminder:${event.id}:${leadHours}`;
+    const attendeeIds = attendees.map((entry) => entry.attendeeId);
+
+    // Filter out users who already have all reminder channels queued for this event & lead window
+    const existingReminders = await prisma.notificationDelivery.findMany({
+      where: {
+        eventId: event.id,
+        type: NotificationType.EVENT_REMINDER,
+        idempotencyKey: {
+          startsWith: `${idempotencyKeyBase}:`,
+        },
+        userId: {
+          in: attendeeIds,
+        },
+      },
+      select: {
+        userId: true,
+        channel: true,
+      },
+    });
+
+    const existingChannelCountByUser = new Map<string, number>();
+    for (const existing of existingReminders) {
+      existingChannelCountByUser.set(
+        existing.userId,
+        (existingChannelCountByUser.get(existing.userId) ?? 0) + 1,
+      );
+    }
+
+    const missingUserIds = attendeeIds.filter(
+      (userId) => (existingChannelCountByUser.get(userId) ?? 0) < reminderChannels.length,
+    );
+
+    if (!missingUserIds.length) {
+      continue;
+    }
+
     const result = await createNotificationDeliveries({
       orgId: event.orgId,
       eventId: event.id,
-      userIds: attendees.map((entry) => entry.attendeeId),
+      userIds: missingUserIds,
       type: NotificationType.EVENT_REMINDER,
       subject: `Reminder: ${event.title} starts soon`,
       content: renderReminderMessage({
@@ -340,8 +391,8 @@ async function queueEventReminderNotifications(eventId?: string) {
         timezone: event.timezone,
         template: event.reminderEmailTemplate,
       }),
-      channels: CHANNEL_DEFAULTS_BY_TYPE[NotificationType.EVENT_REMINDER],
-      idempotencyKeyBase: `txn:reminder:${event.id}:${leadHours}`,
+      channels: reminderChannels,
+      idempotencyKeyBase,
       metadata: {
         eventId: event.id,
         leadHours,
@@ -793,6 +844,7 @@ export async function runNotificationsMaintenance(
   options?: {
     workerId?: string;
     leaseMs?: number;
+    includeReminders?: boolean;
   },
 ): Promise<NotificationsMaintenanceResult> {
   const result: NotificationsMaintenanceResult = {
@@ -805,7 +857,9 @@ export async function runNotificationsMaintenance(
     cancelled: 0,
   };
 
-  result.queuedReminders = await queueEventReminderNotifications(eventId);
+  if (options?.includeReminders ?? true) {
+    result.queuedReminders = await queueEventReminderNotifications(eventId);
+  }
 
   const workerId =
     options?.workerId ?? `notif-${process.pid}-${crypto.randomUUID().slice(0, 8)}`;
